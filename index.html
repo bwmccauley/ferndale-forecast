@@ -119,6 +119,17 @@ function stationInfo(){const c=S.cfg,rows=[['Equipment',c.equip],['Sensor placem
  if(!rows.length&&!need)return '';
  return '<section><h2>About this station</h2><div class="panel">'+(rows.length?'<dl class="glance">'+rows.map(r=>'<div><dt>'+r[0]+'</dt><dd class="txt">'+esc(r[1])+'</dd></div>').join('')+'</dl>':'')+'<p class="muted">Pressure shown is the station\'s own reading (absolute). The sea-level figure is an estimate for '+(Number(c.elev)||650)+' ft elevation.</p>'+need+'</div></section>'}
 
+let fc=null;
+async function loadVerify(){try{const r=await fetch('forecasts.json?t='+Date.now(),{cache:'no-store'});if(r.ok){fc=await r.json();keep()}}catch(e){}}
+// compares the forecast saved the morning before with the highs and lows in your readings
+function verify(rs){if(!fc||!Array.isArray(fc.runs))return '';
+ const by={};rs.forEach(x=>{if(has(x.t))(by[day(x.ts)]=by[day(x.ts)]||[]).push(x.t)});
+ const prev=k=>new Date(Date.parse(k+'T12:00:00Z')-864e5).toISOString().slice(0,10),rows=[];
+ Object.keys(by).sort().reverse().forEach(k=>{const run=fc.runs.find(r=>r.made===prev(k)),d=run&&run.days.find(z=>z.date===k);
+  if(!d||!has(d.high)&&!has(d.low))return;const t=by[k],hi=Math.max(...t),lo=Math.min(...t),off=(a,b)=>has(a)?(b-a>0?'+':'')+(b-a).toFixed(0)+'°':'–';
+  rows.push('<tr><td>'+k.slice(5)+(k===day(Date.now())?' (so far)':'')+'</td><td>'+(has(d.high)?d.high+'°':'–')+' / '+(has(d.low)?d.low+'°':'–')+'</td><td>'+hi.toFixed(0)+'° / '+lo.toFixed(0)+'°</td><td>'+off(d.high,hi)+' / '+off(d.low,lo)+'</td></tr>')});
+ return '<section><h2>Forecast check</h2><div class="panel">'+(rows.length?'<div class="scroll"><table><tr><th>Day</th><th>Forecast high / low</th><th>Your high / low</th><th>Difference</th></tr>'+rows.slice(0,7).join('')+'</table></div><p class="muted">Forecast from the National Weather Service the morning before. Your highs and lows come only from the readings entered, so the real extremes may be larger.</p>':'<p class="muted">The forecast is saved each morning. Once a day has both a saved forecast and your readings, the comparison shows up here.</p>')+'</div></section>'}
+
 function current(rs){
  const x=rs[rs.length-1];
  if(!x)return '<section class="panel"><h2>No readings yet</h2><p class="muted">Current conditions, alerts and history appear here after the first reading is added'+(canEdit?' using the form below.':'.')+'</p></section>';
@@ -267,7 +278,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+(rs.length?glance(rs):'')+forecast()+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
+ $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+(rs.length?glance(rs):'')+forecast()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
  $('msg').hidden=!msg}
 
 let busy=false;
@@ -320,7 +331,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 function keep(){const v=[...document.querySelectorAll('input,select')].map(i=>[i.id,i.value]),open=[...document.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent);
  render();v.forEach(([i,val])=>{if($(i))$(i).value=val});document.querySelectorAll('details').forEach(d=>d.open=open.includes(d.querySelector('summary').textContent))}
 render();
-load().then(loadForecast);
+load().then(()=>{loadForecast();loadVerify()});
 setInterval(()=>{if(!document.activeElement?.matches('input,select'))keep()},6e4);
 setInterval(()=>{if(!token&&!document.activeElement?.matches('input,select'))load()},3e5);
 setInterval(loadForecast,18e5);

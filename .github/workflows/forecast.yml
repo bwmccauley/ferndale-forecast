@@ -1,0 +1,43 @@
+name: Save daily forecast
+on:
+  schedule:
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch National Weather Service forecast
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request, datetime, zoneinfo
+          cfg = json.load(open('data.json'))['cfg']
+          get = lambda u: json.load(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'ferndale-forecast (github.com/bwmccauley/ferndale-forecast)'}), timeout=30))
+          pt = get('https://api.weather.gov/points/%s,%s' % (cfg['lat'], cfg['lon']))
+          periods = get(pt['properties']['forecast'])['properties']['periods']
+          days = {}
+          for p in periods:
+              d = days.setdefault(p['startTime'][:10], {'date': p['startTime'][:10]})
+              if p['isDaytime']:
+                  d['high'] = p['temperature']; d['text'] = p['shortForecast']
+              else:
+                  d['low'] = p['temperature']
+          made = datetime.datetime.now(zoneinfo.ZoneInfo('America/New_York')).strftime('%Y-%m-%d')
+          try:
+              store = json.load(open('forecasts.json'))
+          except Exception:
+              store = {'runs': []}
+          if not any(r['made'] == made for r in store['runs']):
+              store['runs'].append({'made': made, 'days': list(days.values())})
+          store['runs'] = store['runs'][-90:]
+          json.dump(store, open('forecasts.json', 'w'), indent=1)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "forecast-bot"
+          git config user.email "forecast-bot@users.noreply.github.com"
+          git add forecasts.json
+          git diff --cached --quiet || (git commit -m "Save daily forecast" && git push)
