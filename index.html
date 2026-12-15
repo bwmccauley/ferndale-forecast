@@ -24,6 +24,9 @@ p{margin:4px 0}.muted{color:var(--muted)}
 .console svg.seg{width:auto;min-width:0;flex:0 1 auto}.seg.big{height:80px}.seg.small{height:30px}.arrow{font-size:1.2rem}
 .ice{color:#bfe4ff;font-weight:600}.tag{color:#ffa45c;font-weight:600;text-align:right}
 .c-note{text-align:center}.c-low{display:flex;justify-content:space-between;align-items:center;gap:8px}.console svg.moonicon{width:64px;flex:none}
+.bars{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin-top:10px;border-top:1px solid #33427a;padding-top:8px;text-align:center}
+.bars div{flex:1;max-width:48px;min-width:0;display:flex;flex-direction:column;align-items:center}.bars span,.bars small{font:600 .72rem/1.2 var(--num);color:#dce8ff}
+.bars i{width:100%;margin:2px 0;background:repeating-linear-gradient(to top,#dce8ff 0 6px,transparent 6px 8px)}
 .c-time{border-top:2px solid #8fa0c8;background:#0a1350;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:center;font:600 1.6rem var(--num);letter-spacing:.05em}.c-time span{font-size:1rem;color:#aebbe0}
 @media (max-width:520px){.c-grid{grid-template-columns:minmax(0,1fr)}.c-out{border-right:0;border-bottom:2px solid #8fa0c8}.digits{justify-content:center}}
 dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 0;border-top:1px solid var(--line);padding-top:14px}
@@ -114,7 +117,7 @@ function current(rs){
  '<div class="digits">'+seg(x.t.toFixed(1),'big')+'<b>°F</b>'+arrow('t',1)+'</div>'+
  (has(x.h)?'<div class="digits">'+seg(x.h.toFixed(0),'big')+'<b>%</b>'+arrow('h',3)+'</div>'+(x.h>=70?'<p class="tag">HUMID</p>':x.h<=40?'<p class="tag">DRY</p>':''):'')+'</div>'+
  '<div class="c-mid"><h3>Next 12 to 24 hours</h3>'+scene(x.sky)+(SKY[x.sky]?'<p class="c-note">'+SKY[x.sky]+'</p>':'<p class="c-note">No forecast picked</p>')+
- '<div class="c-low"><div>'+(has(x.p)?'<div class="digits">'+seg(x.p.toFixed(2),'small')+'<span>inHg</span>'+arrow('p',.02)+'</div>':'')+'</div>'+moonIcon(elong(Date.now()))+'</div></div></div>'+
+ '<div class="c-low"><div>'+(has(x.p)?'<div class="digits">'+seg(x.p.toFixed(2),'small')+'<span>inHg</span>'+arrow('p',.02)+'</div>':'')+'</div>'+moonIcon(elong(Date.now()))+'</div>'+pressureBars(rs)+'</div></div>'+
  '<div class="c-time"><span>Read</span> <strong>'+at({hour:'numeric',minute:'2-digit'})+'</strong> <strong>'+at({weekday:'short'}).toUpperCase()+' '+at({month:'numeric',day:'numeric',year:'numeric'})+'</strong></div></div>'+
  (old?'<p><strong>This reading is more than 6 hours old, so station alerts are off.</strong></p>':a.length?'':'<p class="muted">No station alerts.</p>')+
  (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+'</section>'}
@@ -140,6 +143,25 @@ function reaches(target,from){const gap=t=>(elong(t)-target+540)%360-180;
 const PHASES=['New moon','First quarter','Full moon','Last quarter'];
 function moonIcon(e){const lit=(1-Math.cos(e*Math.PI/180))/2,rx=(40*Math.abs(Math.cos(e*Math.PI/180))).toFixed(1);
  return '<svg class="moonicon" viewBox="0 0 100 100" role="img" aria-label="Moon, '+Math.round(lit*100)+'% lit"><circle cx="50" cy="50" r="40" fill="#24324a"/><path d="M50 10A40 40 0 0 1 50 90A'+rx+' 40 0 0 '+(lit>.5?1:0)+' 50 10Z" fill="#e8eefc"'+(e>180?' transform="matrix(-1 0 0 1 100 0)"':'')+'/></svg>'}
+// Sunrise and sunset for the station's location (standard sunrise equation)
+function sun(ts){const R=Math.PI/180,lat=Number(S.cfg.lat),lon=Number(S.cfg.lon);
+ const n=Math.round(Date.parse(day(ts)+'T12:00:00Z')/864e5+2440587.5-2451545),J=n-lon/360;
+ const M=((357.5291+.98560028*J)%360)*R,C=1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M);
+ const L=((M/R+C+282.9372)%360)*R,noon=2451545+J+.0053*Math.sin(M)-.0069*Math.sin(2*L);
+ const d=Math.asin(Math.sin(L)*Math.sin(23.4397*R));
+ const half=Math.acos((Math.sin(-.833*R)-Math.sin(lat*R)*Math.sin(d))/(Math.cos(lat*R)*Math.cos(d)))/R/360;
+ const ms=j=>(j-2440587.5)*864e5;return {rise:ms(noon-half),set:ms(noon+half)}}
+function sunPanel(){const clock=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+ const rows=[['Today',Date.now()],['Tomorrow',Date.now()+864e5]].map(([l,t])=>{const x=sun(t),m=Math.round((x.set-x.rise)/6e4);
+  return '<tr><td>'+l+'</td><td>'+clock(x.rise)+'</td><td>'+clock(x.set)+'</td><td>'+Math.floor(m/60)+'h '+m%60+'m</td></tr>'}).join('');
+ return '<section><h2>Sunrise and sunset</h2><div class="panel scroll"><table><tr><th>Day</th><th>Sunrise</th><th>Sunset</th><th>Daylight</th></tr>'+rows+'</table></div></section>'}
+
+// Pressure bars like the console, one per recent reading
+function pressureBars(rs){const d=rs.filter(x=>has(x.p)).slice(-6);if(!d.length)return '';
+ const lo=Math.min(...d.map(x=>x.p))-.15,hi=Math.max(...d.map(x=>x.p))+.02;
+ const at=(t,o)=>new Date(t).toLocaleString('en-US',{timeZone:TZ,...o});
+ return '<div class="bars" role="img" aria-label="Recent pressure readings">'+d.map(x=>'<div><span>'+x.p.toFixed(2)+'</span><i style="height:'+Math.round(8+(x.p-lo)/(hi-lo)*64)+'px"></i><small>'+at(x.ts,{month:'numeric',day:'numeric'})+'<br>'+at(x.ts,{hour:'numeric'}).replace(' ','')+'</small></div>').join('')+'</div>'}
+
 function moon(){const now=Date.now(),e=elong(now),lit=(1-Math.cos(e*Math.PI/180))/2;
  const today=PHASES.find((n,i)=>day(reaches(i*90,now-864e5))===day(now));
  const name=today||['Waxing crescent','Waxing gibbous','Waning gibbous','Waning crescent'][Math.floor(e/90)];
@@ -181,7 +203,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'</header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+forecast()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+signin()+'</main>';
+ $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'</header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+forecast()+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+signin()+'</main>';
  $('msg').hidden=!msg}
 
 let busy=false;
