@@ -116,7 +116,7 @@ function current(rs){
  const rainDay=rs.filter(y=>day(y.ts)===day(x.ts)&&has(y.r)).map(y=>y.r);
  const arrow=(k,step)=>{const prev=rs.slice(0,-1).reverse().find(y=>has(y[k])&&x.ts-y.ts<=12*36e5);
   if(!has(x[k])||!prev)return '';const d=x[k]-prev[k];return '<span class="arrow">'+(d>step?'↑':d<-step?'↓':'→')+'</span>'};
- const cells=[['Feels like',f(feels(x),'t')],['Dew point',f(dew(x.t,x.h),'t')],['Wind',f(x.w,'w')],['Gust',f(x.g,'g')],['Rain that day',f(rainDay.length?Math.max(...rainDay):null,'r')]].filter(c=>c[1]!=='–');
+ const cells=[['Feels like',f(feels(x),'t')],['Dew point',f(dew(x.t,x.h),'t')],['Wind',f(x.w,'w')+(x.src?'*':'')],['Gust',f(x.g,'g')+(x.src?'*':'')],['Rain that day',f(rainDay.length?Math.max(...rainDay):null,'r')]].filter(c=>c[1]!=='–');
  const at=o=>new Date(x.ts).toLocaleString('en-US',{timeZone:TZ,...o});
  return '<section>'+(a.map(s=>'<div class="alert" role="alert">'+esc(s)+'</div>').join(''))+
  '<div class="console"><div class="c-grid"><div class="c-out"><h2>Outdoor</h2>'+(x.t<=S.cfg.frost?'<p class="ice">❄ ICE</p>':'')+
@@ -126,7 +126,7 @@ function current(rs){
  '<div class="c-low"><div>'+(has(x.p)?'<div class="digits">'+seg(x.p.toFixed(2),'small')+'<span>inHg</span>'+arrow('p',.02)+'</div>':'')+'</div>'+moonIcon(elong(Date.now()))+'</div>'+pressureBars(rs)+'</div></div>'+
  '<div class="c-time"><span>Read</span> <strong>'+at({hour:'numeric',minute:'2-digit'})+'</strong> <strong>'+at({weekday:'short'}).toUpperCase()+' '+at({month:'numeric',day:'numeric',year:'numeric'})+'</strong></div></div>'+
  (old?'<p><strong>This reading is more than 6 hours old, so station alerts are off.</strong></p>':a.length?'':'<p class="muted">No station alerts.</p>')+
- (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+'</section>'}
+ (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(x.src?'<p class="muted">* Wind and gust are from '+esc(x.src)+', not this station.</p>':'')+'</section>'}
 
 function forecast(){const c=S.cfg;
  const link='<a href="https://forecast.weather.gov/MapClick.php?lat='+Number(c.lat)+'&lon='+Number(c.lon)+'" target="_blank" rel="noopener">Full National Weather Service forecast</a>';
@@ -240,12 +240,12 @@ function chart(rs){
 
 function records(rs){
  const best=(k,s)=>rs.filter(x=>has(x[k])).sort((a,b)=>s*(b[k]-a[k]))[0];
- const list=[['Highest temperature','t',1],['Lowest temperature','t',-1],['Strongest gust','g',1],['Most rain in a day','r',1]].map(([l,k,s])=>{const x=best(k,s);return x?'<tr><td>'+l+'</td><td>'+f(x[k],k)+'</td><td>'+when(x.ts)+'</td></tr>':''}).join('');
+ const list=[['Highest temperature','t',1],['Lowest temperature','t',-1],['Strongest gust','g',1],['Most rain in a day','r',1]].map(([l,k,s])=>{const x=best(k,s);return x?'<tr><td>'+l+'</td><td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g')?'*':'')+'</td><td>'+when(x.ts)+'</td></tr>':''}).join('');
  return '<section><h2>Station records</h2><div class="scroll"><table>'+list+'</table></div></section>'}
 
 function log(rs){
  return '<section><h2>Recent readings</h2><div class="scroll"><table><tr><th>Time</th>'+Object.values(M).map(m=>'<th>'+m[0]+'</th>').join('')+(canEdit?'<th></th>':'')+'</tr>'+
- rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div></section>'}
+ rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g')&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div>'+(rs.some(x=>x.src)?'<p class="muted">* From a nearby official station, not this one.</p>':'')+'</section>'}
 
 const field=(id,label,attrs)=>'<label for="'+id+'">'+label+'<input id="'+id+'" '+attrs+'></label>';
 function owner(){const c=S.cfg,n=(id,l,min,max,step,extra)=>field(id,l,'type="number" inputmode="decimal" min="'+min+'" max="'+max+'" step="'+step+'" '+(extra||''));
@@ -294,7 +294,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.del){if(b.textContent==='Delete'){b.textContent='Confirm delete';return}save(s=>({cfg:s.cfg,readings:s.readings.filter(x=>x.ts!==Number(d.del))}))}
  else if(b.id==='music'){if(music)stopMusic();else if(!startMusic())say('This browser cannot play the music.');keep()}
  else if(b.id==='out'){token='';canEdit=false;msg='';try{localStorage.removeItem('ff-token')}catch(e){}load()}
- else if(b.id==='csv'){const rows=['time_utc,temp_f,humidity_pct,pressure_inhg,wind_mph,gust_mph,rain_in,forecast',...sorted().map(x=>[new Date(x.ts).toISOString(),...Object.keys(M).map(k=>x[k]??''),x.sky??''].join(','))];
+ else if(b.id==='csv'){const rows=['time_utc,temp_f,humidity_pct,pressure_inhg,wind_mph,gust_mph,rain_in,forecast,wind_source',...sorted().map(x=>[new Date(x.ts).toISOString(),...Object.keys(M).map(k=>x[k]??''),x.sky??'',x.src??''].join(','))];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='weather-readings.csv';a.click()}});
 
 // re-render without losing anything half-typed

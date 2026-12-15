@@ -35,7 +35,10 @@
    "t": 31.7,
    "h": 87,
    "p": 28.9,
-   "sky": "snow"
+   "sky": "snow",
+   "w": 17,
+   "g": 30,
+   "src": "Detroit City Airport"
   }
  ]
 }
