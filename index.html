@@ -47,6 +47,7 @@ summary{cursor:pointer;font-weight:600}details form{margin-top:12px}
 select{width:100%;color:var(--fg)}
 .fc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--line)}.fc:last-child{border:0}.fc .muted{grid-column:1/-1}.deg{font:600 1.4rem var(--num)}
 [hidden]{display:none!important}
+dl.glance{margin:0 0 8px;border:0;padding:0}
 #msg{color:var(--warn);font-weight:600}
 </style>
 </head>
@@ -162,6 +163,11 @@ function pressureBars(rs){const d=rs.filter(x=>has(x.p)).slice(-6);if(!d.length)
  const at=(t,o)=>new Date(t).toLocaleString('en-US',{timeZone:TZ,...o});
  return '<div class="bars" role="img" aria-label="Recent pressure readings">'+d.map(x=>'<div><span>'+x.p.toFixed(2)+'</span><i style="height:'+Math.round(8+(x.p-lo)/(hi-lo)*64)+'px"></i><small>'+at(x.ts,{month:'numeric',day:'numeric'})+'<br>'+at(x.ts,{hour:'numeric'}).replace(' ','')+'</small></div>').join('')+'</div>'}
 
+function glance(rs){const d=rs.filter(x=>day(x.ts)===day(Date.now()));
+ const top=(k,pick)=>{const v=d.map(x=>x[k]).filter(has);return v.length?pick(...v):null};
+ const cells=[['High',f(top('t',Math.max),'t')],['Low',f(top('t',Math.min),'t')],['Peak wind',f(top('w',Math.max),'w')],['Peak gust',f(top('g',Math.max),'g')],['Rain',f(top('r',Math.max),'r')]].filter(c=>c[1]!=='–');
+ return '<section><h2>Today at a glance</h2><div class="panel">'+(d.length?'<dl class="glance">'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl><p class="muted">From '+d.length+(d.length===1?' reading':' readings')+' today.</p>':'<p class="muted">No readings yet today.</p>')+'</div></section>'}
+
 function moon(){const now=Date.now(),e=elong(now),lit=(1-Math.cos(e*Math.PI/180))/2;
  const today=PHASES.find((n,i)=>day(reaches(i*90,now-864e5))===day(now));
  const name=today||['Waxing crescent','Waxing gibbous','Waning gibbous','Waning crescent'][Math.floor(e/90)];
@@ -203,7 +209,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'</header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+forecast()+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+signin()+'</main>';
+ $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'</header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+(rs.length?glance(rs):'')+forecast()+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+signin()+'</main>';
  $('msg').hidden=!msg}
 
 let busy=false;
