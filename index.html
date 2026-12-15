@@ -52,6 +52,7 @@ select{width:100%;color:var(--fg)}
 [hidden]{display:none!important}
 dl.glance{margin:0 0 8px;border:0;padding:0}
 .c-out{display:flex;flex-direction:column}.art{margin-top:auto;padding-top:12px;text-align:center;font:600 1rem var(--body)}.art svg{max-width:280px;margin:auto}
+#music{margin-top:8px}
 #msg{color:var(--warn);font-weight:600}
 </style>
 </head>
@@ -192,6 +193,29 @@ function outdoorArt(x){const t=x.t,sn=sun(x.ts),night=x.ts<sn.rise||x.ts>sn.set;
  const words=[freeze?'Freezing':t<50?'Chilly':t<80?'Mild':'Hot',windy?'Windy':'',wet?'Rain fell':'',fog?'Damp air':''].filter(Boolean).join(' · ');
  return '<div class="art"><svg viewBox="0 0 200 164" role="img" aria-label="'+words+', '+(night?'night':'day')+'">'+a+'</svg><p>'+words+'</p></div>'}
 
+// Liminal ambient music, generated in the browser (no audio files)
+let music=null;
+function startMusic(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
+ const ac=new C(),out=ac.createGain(),verb=ac.createConvolver(),wet=ac.createGain(),soft=ac.createBiquadFilter();
+ out.gain.setValueAtTime(0,ac.currentTime);out.gain.linearRampToValueAtTime(.8,ac.currentTime+3);out.connect(ac.destination);
+ const noise=(sec,shape)=>{const b=ac.createBuffer(2,ac.sampleRate*sec,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*shape(i/d.length)}return b};
+ verb.buffer=noise(6,q=>Math.pow(1-q,3));wet.gain.value=.5;verb.connect(wet);wet.connect(out);
+ soft.type='lowpass';soft.frequency.value=900;soft.connect(out);soft.connect(verb);
+ // faint tape hiss
+ const hiss=ac.createBufferSource(),hf=ac.createBiquadFilter(),hg=ac.createGain();hiss.buffer=noise(4,()=>1);hiss.loop=true;hf.type='bandpass';hf.frequency.value=2500;hf.Q.value=.4;hg.gain.value=.006;hiss.connect(hf);hf.connect(hg);hg.connect(out);hiss.start();
+ // slow pitch wobble, like a worn cassette
+ const lfo=ac.createOscillator(),depth=ac.createGain();lfo.frequency.value=.23;depth.gain.value=7;lfo.connect(depth);lfo.start();
+ const tone=(freq,at,len,rise,vol,type,dest)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;o.detune.value=Math.random()*8-4;depth.connect(o.detune);
+  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+rise);g.gain.linearRampToValueAtTime(0,at+len);o.connect(g);g.connect(dest);o.start(at);o.stop(at+len)};
+ const hz=n=>440*Math.pow(2,(n-69)/12),CHORDS=[[41,57,60,64],[38,53,60,64],[46,57,62,65],[45,55,60,64]];
+ let i=0,next=ac.currentTime+.1;
+ const play=()=>{while(next<ac.currentTime+4){const c=CHORDS[i++%CHORDS.length];
+   c.forEach((n,k)=>{tone(hz(n),next,16,6,k?.05:.08,'sine',soft);tone(hz(n)*1.004,next,16,7,.02,'triangle',soft)});
+   for(let k=0;k<2;k++)if(Math.random()<.7)tone(hz(c[1+Math.floor(Math.random()*3)]+12),next+2+Math.random()*8,4,.05,.035,'sine',verb);
+   next+=11}};
+ ac.resume();play();music={ac,out,timer:setInterval(play,1000)};return true}
+function stopMusic(){const m=music;music=null;clearInterval(m.timer);const t=m.ac.currentTime;m.out.gain.cancelScheduledValues(t);m.out.gain.setValueAtTime(m.out.gain.value,t);m.out.gain.linearRampToValueAtTime(0,t+1);setTimeout(()=>m.ac.close(),1200)}
+
 function moon(){const now=Date.now(),e=elong(now),lit=(1-Math.cos(e*Math.PI/180))/2;
  const today=PHASES.find((n,i)=>day(reaches(i*90,now-864e5))===day(now));
  const name=today||['Waxing crescent','Waxing gibbous','Waning gibbous','Waning crescent'][Math.floor(e/90)];
@@ -233,7 +257,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'</header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+(rs.length?glance(rs):'')+forecast()+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+signin()+'</main>';
+ $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+(rs.length?glance(rs):'')+forecast()+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+signin()+'</main>';
  $('msg').hidden=!msg}
 
 let busy=false;
@@ -268,6 +292,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.m){metric=d.m;keep()}else if(d.d!==undefined){days=Number(d.d);keep()}
  else if(d.del){if(b.textContent==='Delete'){b.textContent='Confirm delete';return}save(s=>({cfg:s.cfg,readings:s.readings.filter(x=>x.ts!==Number(d.del))}))}
+ else if(b.id==='music'){if(music)stopMusic();else if(!startMusic())say('This browser cannot play the music.');keep()}
  else if(b.id==='out'){token='';canEdit=false;msg='';try{localStorage.removeItem('ff-token')}catch(e){}load()}
  else if(b.id==='csv'){const rows=['time_utc,temp_f,humidity_pct,pressure_inhg,wind_mph,gust_mph,rain_in,forecast',...sorted().map(x=>[new Date(x.ts).toISOString(),...Object.keys(M).map(k=>x[k]??''),x.sky??''].join(','))];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='weather-readings.csv';a.click()}});
