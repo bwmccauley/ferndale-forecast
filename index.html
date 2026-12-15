@@ -245,7 +245,7 @@ function records(rs){
 
 function log(rs){
  return '<section><h2>Recent readings</h2><div class="scroll"><table><tr><th>Time</th>'+Object.values(M).map(m=>'<th>'+m[0]+'</th>').join('')+(canEdit?'<th></th>':'')+'</tr>'+
- rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g')&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div>'+(rs.some(x=>x.src)?'<p class="muted">* From a nearby official station, not this one.</p>':'')+'</section>'}
+ rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g')&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div>'+(rs.some(x=>x.src)?'<p class="muted">* From another weather source, not this station.</p>':'')+'</section>'}
 
 const field=(id,label,attrs)=>'<label for="'+id+'">'+label+'<input id="'+id+'" '+attrs+'></label>';
 function owner(){const c=S.cfg,n=(id,l,min,max,step,extra)=>field(id,l,'type="number" inputmode="decimal" min="'+min+'" max="'+max+'" step="'+step+'" '+(extra||''));
