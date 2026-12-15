@@ -48,6 +48,7 @@ select{width:100%;color:var(--fg)}
 .fc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--line)}.fc:last-child{border:0}.fc .muted{grid-column:1/-1}.deg{font:600 1.4rem var(--num)}
 [hidden]{display:none!important}
 dl.glance{margin:0 0 8px;border:0;padding:0}
+.c-out{display:flex;flex-direction:column}.art{margin-top:auto;padding-top:12px;text-align:center;font:600 1rem var(--body)}.art svg{max-width:280px;margin:auto}
 #msg{color:var(--warn);font-weight:600}
 </style>
 </head>
@@ -116,7 +117,7 @@ function current(rs){
  return '<section>'+(a.map(s=>'<div class="alert" role="alert">'+esc(s)+'</div>').join(''))+
  '<div class="console"><div class="c-grid"><div class="c-out"><h2>Outdoor</h2>'+(x.t<=S.cfg.frost?'<p class="ice">❄ ICE</p>':'')+
  '<div class="digits">'+seg(x.t.toFixed(1),'big')+'<b>°F</b>'+arrow('t',1)+'</div>'+
- (has(x.h)?'<div class="digits">'+seg(x.h.toFixed(0),'big')+'<b>%</b>'+arrow('h',3)+'</div>'+(x.h>=70?'<p class="tag">HUMID</p>':x.h<=40?'<p class="tag">DRY</p>':''):'')+'</div>'+
+ (has(x.h)?'<div class="digits">'+seg(x.h.toFixed(0),'big')+'<b>%</b>'+arrow('h',3)+'</div>'+(x.h>=70?'<p class="tag">HUMID</p>':x.h<=40?'<p class="tag">DRY</p>':''):'')+outdoorArt(x)+'</div>'+
  '<div class="c-mid"><h3>Next 12 to 24 hours</h3>'+scene(x.sky)+(SKY[x.sky]?'<p class="c-note">'+SKY[x.sky]+'</p>':'<p class="c-note">No forecast picked</p>')+
  '<div class="c-low"><div>'+(has(x.p)?'<div class="digits">'+seg(x.p.toFixed(2),'small')+'<span>inHg</span>'+arrow('p',.02)+'</div>':'')+'</div>'+moonIcon(elong(Date.now()))+'</div>'+pressureBars(rs)+'</div></div>'+
  '<div class="c-time"><span>Read</span> <strong>'+at({hour:'numeric',minute:'2-digit'})+'</strong> <strong>'+at({weekday:'short'}).toUpperCase()+' '+at({month:'numeric',day:'numeric',year:'numeric'})+'</strong></div></div>'+
@@ -167,6 +168,26 @@ function glance(rs){const d=rs.filter(x=>day(x.ts)===day(Date.now()));
  const top=(k,pick)=>{const v=d.map(x=>x[k]).filter(has);return v.length?pick(...v):null};
  const cells=[['High',f(top('t',Math.max),'t')],['Low',f(top('t',Math.min),'t')],['Peak wind',f(top('w',Math.max),'w')],['Peak gust',f(top('g',Math.max),'g')],['Rain',f(top('r',Math.max),'r')]].filter(c=>c[1]!=='–');
  return '<section><h2>Today at a glance</h2><div class="panel">'+(d.length?'<dl class="glance">'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl><p class="muted">From '+d.length+(d.length===1?' reading':' readings')+' today.</p>':'<p class="muted">No readings yet today.</p>')+'</div></section>'}
+
+// Picture of conditions at the time of the latest reading, drawn from measured values only
+function outdoorArt(x){const t=x.t,sn=sun(x.ts),night=x.ts<sn.rise||x.ts>sn.set;
+ const freeze=t<=32,windy=x.w>=12||x.g>=25,wet=x.r>0,fog=x.h>=90;
+ const line=(d,c,w)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+(w||3)+'" stroke-linecap="round" stroke-linejoin="round"/>';
+ let a=night?'<path d="M34 16a18 18 0 1 0 18 27a15 15 0 0 1-18-27z" fill="#e8eefc"/>':'<circle cx="38" cy="32" r="14" fill="#ffd23f"/><circle cx="38" cy="32" r="21" fill="none" stroke="#ffd23f" stroke-width="4" stroke-dasharray="3 8"/>';
+ // house
+ a+=line('M62 132V92L96 66L130 92V132Z','#c8f56a',4)+line('M88 132V110H104V132','#c8f56a')+'<rect x="68" y="98" width="13" height="12" fill="#ffd23f"/><rect x="111" y="98" width="13" height="12" fill="#ffd23f"/>';
+ // tree, leaning when windy
+ a+='<g transform="translate(158 132) skewX('+(windy?-14:0)+')">'+line('M0 0V-34M0-18L-11-30M0-24L12-38M0-34L-6-48M0-34L7-50','#c8f56a')+'</g>';
+ // thermometer filled to the temperature
+ const h=Math.max(4,Math.min(1,(t+10)/120)*70),ink=freeze?'#7cc4ff':t>=80?'#ff7a59':'#c8f56a';
+ a+=line('M183 128V52a6 6 0 0 1 12 0v76','#dce8ff',2)+'<rect x="186" y="'+(128-h)+'" width="6" height="'+h+'" fill="'+ink+'"/><circle cx="189" cy="134" r="9" fill="'+ink+'"/>';
+ if(windy)a+=line('M62 34H118a7 7 0 1 0-7-7M80 48H148a7 7 0 1 1-7 7M10 70H42','#dce8ff');
+ a+=line('M6 144H196',freeze?'#fff':'#7cc341',freeze?7:4);
+ if(freeze)a+=line('M62 92L96 66L130 92','#fff',7)+[[20,80],[44,112],[142,70],[168,44],[132,34]].map(([i,j])=>line('M'+i+' '+(j-6)+'v12M'+(i-5)+' '+(j-3)+'l10 6M'+(i-5)+' '+(j+3)+'l10-6','#bfe4ff',1.8)).join('');
+ if(wet)a+=[[36,154,22],[118,157,28],[170,153,14]].map(([i,j,r])=>'<ellipse cx="'+i+'" cy="'+j+'" rx="'+r+'" ry="3.5" fill="#7cc4ff"/>').join('');
+ if(fog)a+=line('M8 122H52M20 132H76M120 122H170','#8fa0c8',3);
+ const words=[freeze?'Freezing':t<50?'Chilly':t<80?'Mild':'Hot',windy?'Windy':'',wet?'Rain fell':'',fog?'Damp air':''].filter(Boolean).join(' · ');
+ return '<div class="art"><svg viewBox="0 0 200 164" role="img" aria-label="'+words+', '+(night?'night':'day')+'">'+a+'</svg><p>'+words+'</p></div>'}
 
 function moon(){const now=Date.now(),e=elong(now),lit=(1-Math.cos(e*Math.PI/180))/2;
  const today=PHASES.find((n,i)=>day(reaches(i*90,now-864e5))===day(now));
