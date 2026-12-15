@@ -1,1 +1,51 @@
-{"runs":[]}
+{
+ "runs": [
+  {
+   "made": "2026-12-15",
+   "days": [
+    {
+     "date": "2026-12-15",
+     "high": 34,
+     "text": "Mostly Cloudy",
+     "low": 22
+    },
+    {
+     "date": "2026-12-16",
+     "high": 34,
+     "text": "Mostly Sunny",
+     "low": 17
+    },
+    {
+     "date": "2026-12-17",
+     "high": 36,
+     "text": "Slight Chance Light Snow",
+     "low": 26
+    },
+    {
+     "date": "2026-12-18",
+     "high": 35,
+     "text": "Mostly Cloudy",
+     "low": 25
+    },
+    {
+     "date": "2026-12-19",
+     "high": 34,
+     "text": "Partly Sunny",
+     "low": 26
+    },
+    {
+     "date": "2026-12-20",
+     "high": 39,
+     "text": "Chance Light Snow",
+     "low": 29
+    },
+    {
+     "date": "2026-12-21",
+     "high": 41,
+     "text": "Partly Sunny",
+     "low": 32
+    }
+   ]
+  }
+ ]
+}
