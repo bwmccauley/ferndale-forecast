@@ -274,10 +274,19 @@ async function save(change,form){
   S=next;msg='Saved. Visitors will see it in a few minutes.';if(form)$(form).reset();keep();say(msg)}
  catch(e){say(e===401?'GitHub rejected the token. Sign out and paste a new one.':e===403||e===404?'The token cannot write to this repository. Check its repository and Contents permission.':e===409?'The data changed while saving. Try again.':'Not saved. Check your connection and try again.')}
  busy=false}
+// only accept a token GitHub itself accepts for this repository
+async function signIn(t){
+ if(busy)return;busy=true;say('Checking token…');
+ try{const r=await fetch('https://api.github.com/repos/'+REPO,{cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+t}});
+  if(!r.ok)throw r.status;const j=await r.json();
+  if(j.permissions&&j.permissions.push===false)throw 403;
+  token=t;try{localStorage.setItem('ff-token',t)}catch(e){}canEdit=true;msg='';busy=false;await load();return}
+ catch(e){busy=false;say(e===401?'That token is not valid.':'That token cannot write to this site.')}}
 async function load(){
  try{if(token)S=JSON.parse(unb64((await gh()).content));
   else{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw r.status;S=await r.json()}}
- catch(e){msg=token?'Could not read from GitHub. Your token may have expired.':'Could not load readings. Refresh to try again.'}
+ catch(e){if(token&&e===401){token='';canEdit=false;try{localStorage.removeItem('ff-token')}catch(_){}}
+  msg=token?'Could not read from GitHub. Check your connection.':e===401?'Your saved token stopped working, so you were signed out.':'Could not load readings. Refresh to try again.'}
  keep()}
 
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
@@ -287,7 +296,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
   if($('sky').value)x.sky=$('sky').value;
   save(d=>({cfg:d.cfg,readings:[...d.readings,x]}),'add')}
  if(id==='cfg'){const c={};for(const k of ['name','town','zip'])c[k]=$(k).value.trim();for(const k of ['frost','wind','gust','rain'])c[k]=Number($(k).value);save(d=>({cfg:{...d.cfg,...c},readings:d.readings}))}
- if(id==='key'){token=$('tok').value.trim();try{localStorage.setItem('ff-token',token)}catch(e){}canEdit=true;msg='';$('key').reset();load()}});
+ if(id==='key'){signIn($('tok').value.trim())}});
 
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.m){metric=d.m;keep()}else if(d.d!==undefined){days=Number(d.d);keep()}
