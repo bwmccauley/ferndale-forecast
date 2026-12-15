@@ -50,7 +50,6 @@ summary{cursor:pointer;font-weight:600}details form{margin-top:12px}
 select{width:100%;color:var(--fg)}
 .fc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--line)}.fc:last-child{border:0}.fc .muted{grid-column:1/-1}.deg{font:600 1.4rem var(--num)}
 [hidden]{display:none!important}
-.mapbox{overflow:auto;border-radius:4px;background:#fff;max-height:70vh}.mapbox img{width:900px;max-width:none;height:auto;display:block}
 dd.txt{font:400 1rem/1.4 var(--body)}
 dl.glance{margin:0 0 8px;border:0;padding:0}
 .c-out{display:flex;flex-direction:column}.art{margin-top:auto;padding-top:12px;text-align:center;font:600 1rem var(--body)}.art svg{max-width:280px;margin:auto}
@@ -119,11 +118,6 @@ function stationInfo(){const c=S.cfg,rows=[['Equipment',c.equip],['Sensor placem
  const need=canEdit&&!(c.place&&c.calib)?'<p class="muted">Owner tip: add sensor placement and calibration notes in Station settings. Leave out your street address.</p>':'';
  if(!rows.length&&!need)return '';
  return '<section><h2>About this station</h2><div class="panel">'+(rows.length?'<dl class="glance">'+rows.map(r=>'<div><dt>'+r[0]+'</dt><dd class="txt">'+esc(r[1])+'</dd></div>').join('')+'</dl>':'')+'<p class="muted">Pressure shown is the station\'s own reading (absolute). The sea-level figure is an estimate for '+(Number(c.elev)||650)+' ft elevation.</p>'+need+'</div></section>'}
-
-// NOAA Weather Prediction Center surface analysis (public domain), refreshed by NOAA every few hours
-function surfaceMap(){const src='https://www.wpc.ncep.noaa.gov/sfc/90fwbg.gif?h='+Math.floor(Date.now()/36e5);
- return '<section><h2>Surface weather map</h2><div class="panel"><div class="mapbox"><img id="sfc" src="'+src+'" alt="NOAA surface weather map of North America showing high and low pressure centers, fronts and station reports" width="900" loading="lazy" onerror="this.parentNode.nextElementSibling.hidden=false;this.hidden=true"></div><p class="muted" hidden>The map could not load right now. Use the link below.</p>'+
- '<p class="muted">Highs (H), lows (L) and fronts across North America. Swipe sideways to look around. From NOAA\'s Weather Prediction Center, updated every few hours.</p><p><a href="https://www.wpc.ncep.noaa.gov/sfc/90fwbg.gif" target="_blank" rel="noopener">Open full size</a> · <a href="https://radar.weather.gov/station/kdtx/standard" target="_blank" rel="noopener">Detroit radar</a></p></div></section>'}
 
 let fc=null;
 async function loadVerify(){try{const r=await fetch('forecasts.json?t='+Date.now(),{cache:'no-store'});if(r.ok){fc=await r.json();keep()}}catch(e){}}
@@ -284,7 +278,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+(rs.length?glance(rs):'')+forecast()+verify(rs)+surfaceMap()+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
+ $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+(rs.length?glance(rs):'')+forecast()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
  $('msg').hidden=!msg}
 
 let busy=false;
