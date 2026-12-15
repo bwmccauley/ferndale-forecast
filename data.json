@@ -8,7 +8,11 @@
   "gust": 40,
   "rain": 1,
   "lat": 42.4606,
-  "lon": -83.1346
+  "lon": -83.1346,
+  "equip": "DreamSky wireless weather station with outdoor sensor",
+  "place": "",
+  "calib": "",
+  "elev": 650
  },
  "readings": [
   {
