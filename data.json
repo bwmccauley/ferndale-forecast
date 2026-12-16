@@ -63,6 +63,16 @@
    "g": 12,
    "sky": "sunny",
    "src": "Apple Weather for Ferndale"
+  },
+  {
+   "ts": 1797387240000,
+   "t": 32.0,
+   "h": 73,
+   "p": 29.15,
+   "w": 6,
+   "g": 14,
+   "sky": "sunny",
+   "src": "Apple Weather for Ferndale"
   }
  ]
 }
