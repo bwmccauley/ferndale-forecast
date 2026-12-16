@@ -16,6 +16,11 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--body)}
 main{max-width:46rem;margin:auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+.rainbow{position:absolute;z-index:-1;top:-6px;right:0;width:min(58%,260px);pointer-events:none;opacity:.5;mix-blend-mode:normal;animation:rbdrift 14s ease-in-out infinite}
+.rainbow svg{display:block;width:100%;height:auto}
+@keyframes rbdrift{0%,100%{opacity:.34;transform:translateY(0)}50%{opacity:.58;transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.rainbow{animation:none}}
+header{position:relative;isolation:isolate;min-height:84px}
 h1,h2{margin:0;font-family:var(--num);font-weight:600;line-height:1.15}h1{font-size:2rem}h2{font-size:1.4rem;margin-bottom:10px}
 p{margin:4px 0}.muted{color:var(--muted)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
@@ -337,7 +342,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+hazardStrip()+current(rs)+(rs.length?glance(rs):'')+forecast()+airSection()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
+ $('app').innerHTML='<main><header><div class="rainbow" aria-hidden="true"><svg viewBox="0 0 300 150" aria-hidden="true" focusable="false"><defs><radialGradient id="rbfade" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="rbmask"><rect width="300" height="150" fill="url(#rbfade)"/></mask><filter id="rbblur"><feGaussianBlur stdDeviation="1.1"/></filter></defs><g mask="url(#rbmask)"><g fill="none" stroke-width="6.5" filter="url(#rbblur)"><path d="M10 150A140 140 0 0 1 290 150" stroke="#e9a3a3"/><path d="M16 150A133 133 0 0 1 283 150" stroke="#efc79b"/><path d="M23 150A127 127 0 0 1 277 150" stroke="#efe5a4"/><path d="M29 150A120 120 0 0 1 270 150" stroke="#b6dcb2"/><path d="M36 150A114 114 0 0 1 264 150" stroke="#a5d4e4"/><path d="M42 150A107 107 0 0 1 257 150" stroke="#aab0e7"/><path d="M49 150A101 101 0 0 1 251 150" stroke="#d0a8dd"/></g></g></svg></div><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+hazardStrip()+current(rs)+(rs.length?glance(rs):'')+forecast()+airSection()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
  $('msg').hidden=!msg}
 
 let busy=false;
