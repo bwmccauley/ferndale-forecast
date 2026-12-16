@@ -10,9 +10,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
 <style id="css">
 /* layout: one column; current conditions first, then alerts, forecast, history, log, owner tools */
-:root{--bg:#eef2f4;--panel:#fff;--fg:#15262f;--muted:#566a75;--line:#cfdae0;--accent:#0d6585;--onaccent:#fff;--warn:#8a5300;--warnbg:#fff0d1;--body:'Barlow',system-ui,sans-serif;--num:'Barlow Condensed','Arial Narrow',sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e191f;--panel:#16252d;--fg:#e4eef2;--muted:#9bb0bb;--line:#2b404b;--accent:#6cc4e0;--onaccent:#08202a;--warn:#ffcc73;--warnbg:#3a2c10;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0e191f;--panel:#16252d;--fg:#e4eef2;--muted:#9bb0bb;--line:#2b404b;--accent:#6cc4e0;--onaccent:#08202a;--warn:#ffcc73;--warnbg:#3a2c10;color-scheme:dark}
+:root{--bad:#b3261e;--onbad:#fff;--bg:#eef2f4;--panel:#fff;--fg:#15262f;--muted:#566a75;--line:#cfdae0;--accent:#0d6585;--onaccent:#fff;--warn:#8a5300;--warnbg:#fff0d1;--body:'Barlow',system-ui,sans-serif;--num:'Barlow Condensed','Arial Narrow',sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e191f;--panel:#16252d;--fg:#e4eef2;--muted:#9bb0bb;--line:#2b404b;--accent:#6cc4e0;--onaccent:#08202a;--warn:#ffcc73;--warnbg:#3a2c10;--bad:#8f2a24;--onbad:#fff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e191f;--panel:#16252d;--fg:#e4eef2;--muted:#9bb0bb;--line:#2b404b;--accent:#6cc4e0;--onaccent:#08202a;--warn:#ffcc73;--warnbg:#3a2c10;--bad:#8f2a24;--onbad:#fff;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--body)}
 main{max-width:46rem;margin:auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
@@ -50,6 +50,7 @@ summary{cursor:pointer;font-weight:600}details form{margin-top:12px}
 select{width:100%;color:var(--fg)}
 .fc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--line)}.fc:last-child{border:0}.fc .muted{grid-column:1/-1}.deg{font:600 1.4rem var(--num)}
 [hidden]{display:none!important}
+.haz{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px}.haz li{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:10px 14px;font-weight:400}.haz li.sev{background:var(--bad);color:var(--onbad)}.haz strong{font-weight:600}.haz span{display:block}
 dd.txt{font:400 1rem/1.4 var(--body)}
 dl.glance{margin:0 0 8px;border:0;padding:0}
 .c-out{display:flex;flex-direction:column}.art{margin-top:auto;padding-top:12px;text-align:center;font:600 1rem var(--body)}.art svg{max-width:280px;margin:auto}
@@ -149,14 +150,39 @@ function current(rs){
  (old?'<p><strong>This reading is more than 6 hours old, so station alerts are off.</strong></p>':a.length?'':'<p class="muted">No station alerts.</p>')+
  (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(x.src?'<p class="muted">* Wind and gust are from '+esc(x.src)+', not this station.</p>':'')+'</section>'}
 
+const sentences=t=>String(t||'').split(/(?<=[.!?])\s+/);
+const HAZ=[['Thunderstorms',/thunder|lightning|t-?storm/i],['Severe weather',/severe|damaging|tornado|hail/i],['Freezing rain or ice',/freezing rain|sleet|freezing drizzle|ice accumulation|glaze/i],
+ ['Heavy rain or flooding',/heavy (rain|rainfall)|flood/i],['Snow',/snow|blizzard|flurries/i],['Wind chill',/wind chill/i]];
+// scans the next 48 hours of the National Weather Service forecast text for hazards and keeps the exact sentence that mentions them
+function hazards(){const ps=(nws&&nws.periods||[]).slice(0,4),out=new Map();
+ const add=(k,when,txt)=>{if(!out.has(k))out.set(k,{when,txt})};
+ ps.forEach(p=>{const full=p.shortForecast+'. '+p.detailedForecast,ss=sentences(p.detailedForecast);
+  HAZ.forEach(([k,re])=>{if(re.test(full)){const hit=ss.filter(x=>re.test(x)).join(' ')||p.shortForecast;add(k,p.name,hit)}});
+  const nums=(String(p.windSpeed).match(/\d+/g)||[]).concat((full.match(/gusts? (?:as high as|up to|to) (\d+)/gi)||[]).map(x=>x.match(/\d+/)[0])).map(Number),w=Math.max(0,...nums);
+  if(w>=25)add(w>=40?'High wind':'Windy',p.name,'Winds up to '+w+' mph in the forecast.');
+  if(p.temperature<=10)add('Very cold',p.name,'Temperature near '+p.temperature+'°'+p.temperatureUnit+'.');
+  if(p.temperature>=90)add('Heat',p.name,'Temperature near '+p.temperature+'°'+p.temperatureUnit+'.')});
+ return [...out].map(([k,v])=>({name:k,...v}))}
+function hazardStrip(){
+ const link='<a href="https://www.weather.gov/dtx/" target="_blank" rel="noopener">weather.gov</a>';
+ if(!nws)return '<section class="hazards"><p class="muted">Checking for weather hazards…</p></section>';
+ const parts=[];
+ if(nws.alertsOK)nws.alerts.forEach(a=>parts.push('<li class="'+(/extreme|severe/i.test(a.severity)?'sev':'')+'"><strong>'+esc(a.event||'Alert')+'</strong>'+(a.headline&&a.headline!==a.event?'<span>'+esc(a.headline)+'</span>':'')+'</li>'));
+ if(nws.periodsOK)hazards().forEach(h=>parts.push('<li><strong>'+esc(h.name)+'</strong> · '+esc(h.when)+'<span>'+esc(h.txt)+'</span></li>'));
+ const missing=[!nws.alertsOK?'official warnings':'',!nws.periodsOK?'the forecast':''].filter(Boolean).join(' and ');
+ const note=missing?'<p><strong>Could not check '+missing+'.</strong> See '+link+' before relying on this page.</p>':
+  (parts.length?'':'<p class="muted">No warnings, thunderstorms, ice, heavy rain, snow or high wind in the National Weather Service forecast for the next 48 hours.</p>');
+ return '<section class="hazards"><h2>Hazards</h2>'+(parts.length?'<ul class="haz">'+parts.join('')+'</ul>':'')+note+'<p class="muted">Pulled from the full National Weather Service forecast text, not the one-word summary.</p></section>'}
+
 function forecast(){const c=S.cfg;
  const link='<a href="https://forecast.weather.gov/MapClick.php?lat='+Number(c.lat)+'&lon='+Number(c.lon)+'" target="_blank" rel="noopener">Full National Weather Service forecast</a>';
- const warn=nws?nws.alerts.map(a=>'<div class="alert" role="alert">'+esc(a)+'</div>').join(''):'';
- const rows=nws&&nws.periods.length?'<div class="panel">'+nws.periods.map(p=>'<div class="fc"><strong>'+esc(p.name)+'</strong><span class="deg">'+esc(p.temperature)+'°'+esc(p.temperatureUnit)+'</span><span class="muted">'+esc(p.shortForecast)+'</span></div>').join('')+'</div>':'<p class="muted">'+(nws?'The forecast could not be loaded.':'Loading forecast…')+'</p>';
- return '<section><h2>Forecast for '+esc(c.town)+'</h2>'+warn+rows+'<p>'+link+'</p><p class="muted">Forecast and official warnings from the National Weather Service. Station alerts above come from hand-entered readings.</p></section>'}
+ const rows=nws&&nws.periods.length?'<div class="panel">'+nws.periods.map(p=>'<div class="fc"><strong>'+esc(p.name)+'</strong><span class="deg">'+esc(p.temperature)+'°'+esc(p.temperatureUnit)+'</span><span class="muted">'+esc(p.detailedForecast||p.shortForecast)+'</span></div>').join('')+'</div>':'<p class="muted">'+(nws?'The forecast could not be loaded.':'Loading forecast…')+'</p>';
+ return '<section><h2>Forecast for '+esc(c.town)+'</h2>'+rows+'<p>'+link+'</p><p class="muted">Forecast and warnings from the National Weather Service. Station alerts above come from hand-entered readings.</p></section>'}
 async function loadForecast(){const at=Number(S.cfg.lat)+','+Number(S.cfg.lon),get=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
  const [p,a]=await Promise.allSettled([get('https://api.weather.gov/points/'+at).then(j=>get(j.properties.forecast)),get('https://api.weather.gov/alerts/active?point='+at)]);
- nws={periods:p.status==='fulfilled'?p.value.properties.periods.slice(0,6):[],alerts:a.status==='fulfilled'?a.value.features.map(x=>x.properties.headline||x.properties.event):[]};keep()}
+ nws={periodsOK:p.status==='fulfilled',alertsOK:a.status==='fulfilled',
+  periods:p.status==='fulfilled'?p.value.properties.periods.slice(0,6).map(x=>({name:x.name,temperature:x.temperature,temperatureUnit:x.temperatureUnit,shortForecast:x.shortForecast,detailedForecast:x.detailedForecast,windSpeed:x.windSpeed})):[],
+  alerts:a.status==='fulfilled'?a.value.features.map(x=>({event:x.properties.event,severity:x.properties.severity,headline:x.properties.headline})):[]};keep()}
 
 // Moon: elongation from the sun, main terms of Meeus, Astronomical Algorithms ch. 48
 function elong(ts){const T=(ts/864e5+2440587.5-2451545)/36525,R=Math.PI/180;
@@ -278,7 +304,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+current(rs)+(rs.length?glance(rs):'')+forecast()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
+ $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+hazardStrip()+current(rs)+(rs.length?glance(rs):'')+forecast()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
  $('msg').hidden=!msg}
 
 let busy=false;
