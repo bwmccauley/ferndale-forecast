@@ -46,6 +46,53 @@
      "low": 32
     }
    ]
+  },
+  {
+   "made": "2026-12-16",
+   "days": [
+    {
+     "date": "2026-12-16",
+     "high": 33,
+     "text": "Sunny",
+     "low": 20
+    },
+    {
+     "date": "2026-12-17",
+     "high": 37,
+     "text": "Chance Light Snow",
+     "low": 28
+    },
+    {
+     "date": "2026-12-18",
+     "high": 35,
+     "text": "Slight Chance Light Snow",
+     "low": 21
+    },
+    {
+     "date": "2026-12-19",
+     "high": 35,
+     "text": "Partly Sunny",
+     "low": 27
+    },
+    {
+     "date": "2026-12-20",
+     "high": 41,
+     "text": "Slight Chance Light Snow then Mostly Cloudy",
+     "low": 28
+    },
+    {
+     "date": "2026-12-21",
+     "high": 44,
+     "text": "Mostly Sunny",
+     "low": 36
+    },
+    {
+     "date": "2026-12-22",
+     "high": 53,
+     "text": "Mostly Cloudy then Chance Light Rain",
+     "low": 41
+    }
+   ]
   }
  ]
 }
