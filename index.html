@@ -51,6 +51,10 @@ select{width:100%;color:var(--fg)}
 .fc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--line)}.fc:last-child{border:0}.fc .muted{grid-column:1/-1}.deg{font:600 1.4rem var(--num)}
 [hidden]{display:none!important}
 .haz{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px}.haz li{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:10px 14px;font-weight:400}.haz li.sev{background:var(--bad);color:var(--onbad)}.haz strong{font-weight:600}.haz span{display:block}
+.aqi{display:flex;gap:14px;align-items:center;margin-bottom:12px}.aqinum{font:600 3.2rem/1 var(--num)}
+.aqibar{position:relative;height:16px;border-radius:8px;overflow:hidden;background:var(--line)}.aqibar i{position:absolute;top:0;bottom:0}
+.aqibar i.past{background:repeating-linear-gradient(45deg,#3d000f 0 6px,#8f1f37 6px 12px)}.aqibar b{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:var(--fg);border-radius:2px;box-shadow:0 0 0 2px var(--panel)}
+.aqiticks{position:relative;height:1.4rem;font-size:.8rem;color:var(--muted);margin-bottom:6px}.aqiticks span{position:absolute;top:2px;transform:translateX(-100%);white-space:nowrap}.aqiticks span:first-child{left:0;transform:none}
 dd.txt{font:400 1rem/1.4 var(--body)}
 dl.glance{margin:0 0 8px;border:0;padding:0}
 .c-out{display:flex;flex-direction:column}.art{margin-top:auto;padding-top:12px;text-align:center;font:600 1rem var(--body)}.art svg{max-width:280px;margin:auto}
@@ -168,11 +172,40 @@ function hazardStrip(){
  if(!nws)return '<section class="hazards"><p class="muted">Checking for weather hazards…</p></section>';
  const parts=[];
  if(nws.alertsOK)nws.alerts.forEach(a=>parts.push('<li class="'+(/extreme|severe/i.test(a.severity)?'sev':'')+'"><strong>'+esc(a.event||'Alert')+'</strong>'+(a.headline&&a.headline!==a.event?'<span>'+esc(a.headline)+'</span>':'')+'</li>'));
+ if(air&&air.aqi>=151){const v=Math.round(air.aqi),b=band(v);parts.unshift('<li class="'+(v>=201?'sev':'')+'"><strong>Air quality: '+esc(b[1])+'</strong><span>US AQI '+v+(v>500?', above the top of the official scale':'')+'. '+esc(b[2])+'</span></li>')}
  if(nws.periodsOK)hazards().forEach(h=>parts.push('<li><strong>'+esc(h.name)+'</strong> · '+esc(h.when)+'<span>'+esc(h.txt)+'</span></li>'));
  const missing=[!nws.alertsOK?'official warnings':'',!nws.periodsOK?'the forecast':''].filter(Boolean).join(' and ');
  const note=missing?'<p><strong>Could not check '+missing+'.</strong> See '+link+' before relying on this page.</p>':
   (parts.length?'':'<p class="muted">No warnings, thunderstorms, ice, heavy rain, snow or high wind in the National Weather Service forecast for the next 48 hours.</p>');
  return '<section class="hazards"><h2>Hazards</h2>'+(parts.length?'<ul class="haz">'+parts.join('')+'</ul>':'')+note+'<p class="muted">Pulled from the full National Weather Service forecast text, not the one-word summary.</p></section>'}
+
+// Air quality: Open-Meteo (CAMS model). The US AQI can run past 500, so the bar stretches instead of stopping at the top.
+let air=null;
+const AQI=[[50,'Good','Air quality is satisfactory.','#00c853'],[100,'Moderate','Unusually sensitive people should limit long outdoor exertion.','#ffd600'],
+ [150,'Unhealthy for sensitive groups','People with asthma, heart or lung disease, children and older adults should limit time outside.','#ff7e00'],
+ [200,'Unhealthy','Everyone may be affected. Limit time outside.','#e53935'],[300,'Very unhealthy','Avoid outdoor activity. Sensitive groups should stay indoors.','#8e44ad'],
+ [500,'Hazardous','Everyone should avoid outdoor activity.','#7e0023'],[Infinity,'Beyond the scale','Above the top of the official 0 to 500 scale. Treat it as hazardous: stay indoors with windows closed.','#3d000f']];
+const band=v=>AQI.find(b=>v<=b[0]);
+async function loadAir(){const u='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+Number(S.cfg.lat)+'&longitude='+Number(S.cfg.lon)+'&current=us_aqi,pm2_5&hourly=us_aqi&forecast_days=2&timezone=America%2FNew_York';
+ try{const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json(),c=j.current||{};if(!has(c.us_aqi))throw 0;
+  const now=Date.now(),H=j.hourly||{time:[],us_aqi:[]};let worst=null;
+  H.time.forEach((t,i)=>{const ms=Date.parse(t+':00-05:00')||0,v=H.us_aqi[i];if(has(v)&&ms>=now-36e5&&ms<=now+864e5&&(!worst||v>worst.v))worst={v,t:t}});
+  air={aqi:c.us_aqi,pm:has(c.pm2_5)?c.pm2_5:null,time:c.time,worst}}
+ catch(e){air=false}keep()}
+function airSection(){if(air===null)return '';
+ const head='<section><h2>Air quality</h2>';
+ if(air===false)return head+'<p class="muted">Could not load air quality right now. Check <a href="https://www.airnow.gov/" target="_blank" rel="noopener">AirNow</a> before relying on this page.</p></section>';
+ const v=Math.round(air.aqi),b=band(v),over=v>500,max=Math.max(500,v*1.08);
+ const starts=[0,50,100,150,200,300,500],cols=AQI.slice(0,6).map(x=>x[3]);
+ const seg=cols.map((c,i)=>'<i style="left:'+starts[i]/max*100+'%;width:'+((starts[i+1]||500)-starts[i])/max*100+'%;background:'+c+'"></i>').join('')+
+  (over?'<i class="past" style="left:'+500/max*100+'%;width:'+(max-500)/max*100+'%"></i>':'');
+ const pos=Math.min(99.5,v/max*100);
+ const w=air.worst&&air.worst.v>v+10?'<p>Worst expected in the next 24 hours: <strong>AQI '+Math.round(air.worst.v)+'</strong> ('+esc(band(air.worst.v)[1])+') around '+new Date(air.worst.t+':00-05:00').toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric'})+'.</p>':'';
+ return head+'<div class="panel"><div class="aqi"><span class="aqinum">'+v+'</span><div><strong>'+esc(b[1])+'</strong>'+(over?'<br><strong>Off the official 0 to 500 scale</strong>':'')+'<br><span class="muted">US AQI'+(air.pm!==null?' · fine particles (PM2.5) '+air.pm.toFixed(1)+' µg/m³':'')+'</span></div></div>'+
+  '<div class="aqibar" role="img" aria-label="Air quality index '+v+' on a scale that extends past 500 when needed">'+seg+'<b style="left:'+pos+'%"></b></div>'+
+  '<div class="aqiticks"><span>0</span><span style="left:'+500/max*100+'%">500'+(over?' (top of official scale)':'')+'</span>'+(over?'<span style="right:0">'+v+'</span>':'')+'</div>'+
+  '<p>'+esc(b[2])+'</p>'+w+
+  '<p class="muted">Computer model estimate for the area, about 45 km wide, from Open-Meteo using CAMS data. It can lag behind or miss thick smoke near you. Check <a href="https://www.airnow.gov/" target="_blank" rel="noopener">AirNow</a> for readings from air monitors.</p></div></section>'}
 
 function forecast(){const c=S.cfg;
  const link='<a href="https://forecast.weather.gov/MapClick.php?lat='+Number(c.lat)+'&lon='+Number(c.lon)+'" target="_blank" rel="noopener">Full National Weather Service forecast</a>';
@@ -304,7 +337,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+hazardStrip()+current(rs)+(rs.length?glance(rs):'')+forecast()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
+ $('app').innerHTML='<main><header><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+hazardStrip()+current(rs)+(rs.length?glance(rs):'')+forecast()+airSection()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
  $('msg').hidden=!msg}
 
 let busy=false;
@@ -357,10 +390,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 function keep(){const v=[...document.querySelectorAll('input,select')].map(i=>[i.id,i.value]),open=[...document.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent);
  render();v.forEach(([i,val])=>{if($(i))$(i).value=val});document.querySelectorAll('details').forEach(d=>d.open=open.includes(d.querySelector('summary').textContent))}
 render();
-load().then(()=>{loadForecast();loadVerify()});
+load().then(()=>{loadForecast();loadVerify();loadAir()});
 setInterval(()=>{if(!document.activeElement?.matches('input,select'))keep()},6e4);
 setInterval(()=>{if(!token&&!document.activeElement?.matches('input,select'))load()},3e5);
-setInterval(loadForecast,18e5);
+setInterval(()=>{loadForecast();loadAir()},18e5);
 })();
 </script>
 </body>
