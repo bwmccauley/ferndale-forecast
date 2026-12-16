@@ -200,7 +200,7 @@ function airSection(){if(air===null)return '';
  const seg=cols.map((c,i)=>'<i style="left:'+starts[i]/max*100+'%;width:'+((starts[i+1]||500)-starts[i])/max*100+'%;background:'+c+'"></i>').join('')+
   (over?'<i class="past" style="left:'+500/max*100+'%;width:'+(max-500)/max*100+'%"></i>':'');
  const pos=Math.min(99.5,v/max*100);
- const w=air.worst&&air.worst.v>v+10?'<p>Worst expected in the next 24 hours: <strong>AQI '+Math.round(air.worst.v)+'</strong> ('+esc(band(air.worst.v)[1])+') around '+new Date(air.worst.t+':00-05:00').toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric'})+'.</p>':'';
+ const w=air.worst&&air.worst.v>v+10?'<p>Worst expected in the next 24 hours: <strong>AQI '+Math.round(air.worst.v)+'</strong> ('+esc(band(air.worst.v)[1])+') '+(()=>{const d=new Date(air.worst.t+':00-05:00'),k=x=>x.toLocaleDateString('en-US',{timeZone:TZ});return (k(d)===k(new Date())?'today':'tomorrow')+' around '+d.toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric'})})()+'.</p>':'';
  return head+'<div class="panel"><div class="aqi"><span class="aqinum">'+v+'</span><div><strong>'+esc(b[1])+'</strong>'+(over?'<br><strong>Off the official 0 to 500 scale</strong>':'')+'<br><span class="muted">US AQI'+(air.pm!==null?' · fine particles (PM2.5) '+air.pm.toFixed(1)+' µg/m³':'')+'</span></div></div>'+
   '<div class="aqibar" role="img" aria-label="Air quality index '+v+' on a scale that extends past 500 when needed">'+seg+'<b style="left:'+pos+'%"></b></div>'+
   '<div class="aqiticks"><span>0</span><span style="left:'+500/max*100+'%">500'+(over?' (top of official scale)':'')+'</span>'+(over?'<span style="right:0">'+v+'</span>':'')+'</div>'+
