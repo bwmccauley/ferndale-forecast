@@ -50,3 +50,7 @@ Every save is a Git commit, so all earlier versions of `data.json` are in the hi
 Forecast and warnings: National Weather Service. Air quality: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), using Copernicus Atmosphere Monitoring Service information. Fonts: Barlow via Google Fonts.
 
 See `CHANGELOG.md` for what changed in each version.
+
+## Where the readings live (since 0.9.0-beta.1)
+
+Readings and settings are in the separate repository [ferndale-forecast-data](https://github.com/bwmccauley/ferndale-forecast-data). Add readings there, using the Station owner box on the site. The `data.json` in this repository is a frozen copy kept as a fallback and for history.

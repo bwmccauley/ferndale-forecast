@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.1
+
+- Readings now live in a separate repository, `ferndale-forecast-data`. The site reads `data.json` from there. The owner token is limited to that repository, so it can no longer change the site's code.
+- If the data repository cannot be reached, the site falls back to the frozen copy of `data.json` in this repository. That copy stops at 5:10 PM on Dec 17, 2026 and is not updated.
+- All 10 readings were copied byte for byte (checked with `cmp`).
+
 ## 0.8.1 (beta hardening, first step)
 - A bad or incomplete reading can no longer blank the page. Bad rows are left out of the display, every section fails on its own, and a clear message shows while data loads or fails.
 - The Hazards strip now times out after 10 seconds, shows when warnings were last checked, rechecks every 3 minutes while the page is open and when you return to it, and lists when each alert ends. If a check fails it says so and warns that earlier alerts may be out of date.
