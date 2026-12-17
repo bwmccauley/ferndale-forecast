@@ -1,2 +1,52 @@
-# ferndale-forecast
-Weather Station located in Ferndale Michigan
+# Ferndale Forecast
+
+A small weather site for a backyard weather station in Ferndale, Michigan. It shows hand-entered station readings in the style of the station's own console, next to the National Weather Service forecast and warnings, air quality, moon phase and sun times.
+
+Live site: https://bwmccauley.github.io/ferndale-forecast/
+
+**Status: beta (v0.8.1).** Not an official weather source. For safety decisions use [weather.gov](https://www.weather.gov/) and local emergency alerts.
+
+## Where the numbers come from
+
+| Shown on the site | Source |
+| --- | --- |
+| Temperature, humidity, pressure | The station console, typed in by the owner |
+| Wind, gusts, rain | Marked with `*` when they come from another source (currently the Apple Weather app), not the station |
+| Forecast, warnings | National Weather Service (api.weather.gov), checked in the visitor's browser |
+| Air quality | Open-Meteo (CAMS model estimate, about 45 km resolution), checked in the browser |
+| Moon, sunrise, sunset | Calculated in the browser |
+| Sea-level pressure | Estimated from station pressure and the elevation in Station settings |
+
+Indoor readings are never stored or shown.
+
+## Files
+
+- `index.html` the whole site (HTML, CSS, JavaScript)
+- `data.json` settings and every reading. This is the record to protect.
+- `forecasts.json` forecasts saved each morning by `.github/workflows/forecast.yml`, used by the Forecast check section
+- `tools/check_data.py` checks `data.json` and runs on every push (`.github/workflows/validate-data.yml`)
+- `backups/` dated copies of the data (`.json` and `.csv`) taken before major changes
+
+## Adding a reading
+
+Owner only. Open the site, expand **Station owner** at the bottom, paste a GitHub access token, then use **Add a reading**. Saving writes to `data.json` through the GitHub API. Visitors see it within a few minutes.
+
+**Token safety.** Use a fine-grained token limited to this one repository, with **Contents: Read and write** and an expiry date. The token can currently change any file in this repo, including the site code, so never paste it anywhere else and revoke it at github.com/settings/personal-access-tokens if a device is lost. (Planned for v0.9: readings move to a separate data repository so a token can only touch data.)
+
+## Rules for the data
+
+- One object per reading. Required: `ts` (time in milliseconds since 1970) and `t` (temperature, °F). Optional: `h`, `p`, `w`, `g`, `r`, `sky`, `src`.
+- `src` means wind, gust and rain in that reading came from somewhere other than the station.
+- Never remove a reading to fix a mistake without a reason. Git keeps history, but the site only shows what is in `data.json`.
+- Station coordinates are kept to 2 decimals (about 1 km) on purpose. Do not add a street address anywhere.
+- Run `python3 tools/check_data.py` before committing by hand.
+
+## Backup and restore
+
+Every save is a Git commit, so all earlier versions of `data.json` are in the history. To restore: find the commit with `git log -- data.json`, then `git checkout <commit> -- data.json` and commit it. The branch `archive/v0.8.0-soft-launch` holds the complete site as it was at the soft launch. The site also has a **Download all readings (CSV)** button.
+
+## Credits
+
+Forecast and warnings: National Weather Service. Air quality: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), using Copernicus Atmosphere Monitoring Service information. Fonts: Barlow via Google Fonts.
+
+See `CHANGELOG.md` for what changed in each version.

@@ -6,6 +6,9 @@
 <link rel="icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Ferndale">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Ferndale Forecast: hand-entered readings from a backyard weather station in Ferndale, Michigan, with National Weather Service forecast and warnings, air quality, moon and sun times.">
+<meta name="theme-color" content="#eef2f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e191f" media="(prefers-color-scheme: dark)">
 <title>Ferndale Forecast</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
 <style id="css">
@@ -65,18 +68,22 @@ dl.glance{margin:0 0 8px;border:0;padding:0}
 .c-out{display:flex;flex-direction:column}.art{margin-top:auto;padding-top:12px;text-align:center;font:600 1rem var(--body)}.art svg{max-width:280px;margin:auto}
 #music{margin-top:8px}
 #msg{color:var(--warn);font-weight:600}
+footer.site{max-width:46rem;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));font-size:.9rem}
+.hazards .stamp{font-size:.9rem}
 </style>
 </head>
 <body>
+<noscript><main style="max-width:46rem;margin:auto;padding:24px 16px"><h1>Ferndale Forecast</h1><p>This page needs JavaScript to show the station readings. For the current forecast and warnings, open <a href="https://forecast.weather.gov/MapClick.php?lat=42.46&amp;lon=-83.13">weather.gov</a>.</p></main></noscript>
 <div id="app"></div>
 <script id="js">
 (()=>{
 const REPO='bwmccauley/ferndale-forecast',API='https://api.github.com/repos/'+REPO+'/contents/data.json';
-let S={cfg:{name:'Ferndale Forecast',town:'Ferndale',zip:'48220',frost:36,wind:25,gust:40,rain:1,lat:42.4606,lon:-83.1346},readings:[]},nws=null;
+let S={cfg:{name:'Ferndale Forecast',town:'Ferndale',zip:'48220',frost:36,wind:25,gust:40,rain:1,lat:42.46,lon:-83.13},readings:[]},nws=null;
 let token='';try{token=localStorage.getItem('ff-token')||''}catch(e){}
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
-let canEdit=!!token,metric='t',days=7,msg='';
+let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0;
+const VERSION='0.8.1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number'&&isFinite(v);
@@ -107,6 +114,23 @@ function seg(text,cls){let x=8,out='',k=1;
  return '<svg class="seg '+cls+'" viewBox="0 0 '+(x+4)+' 90" role="img" aria-label="'+text+'"><g transform="skewX(-4)">'+out+'</g></svg>'}
 
 const SKY={sunny:'Sunny',partly:'Partly cloudy',cloudy:'Cloudy',rain:'Rain',snow:'Snow'};
+// Display-only clean-up. Bad or out-of-range rows are left out of what visitors see; the file itself is never changed here.
+const DEFCFG={name:'Ferndale Forecast',town:'Ferndale',zip:'48220',frost:36,wind:25,gust:40,rain:1,lat:42.46,lon:-83.13};
+const RANGE={t:[-60,130],h:[0,100],p:[25,32],w:[0,200],g:[0,250],r:[0,30]};
+function clean(d){const raw=d&&typeof d.cfg==='object'&&d.cfg?d.cfg:{},cfg={...DEFCFG,...raw};
+ for(const k of ['frost','wind','gust','rain','lat','lon'])if(!has(Number(raw[k])))cfg[k]=DEFCFG[k];else cfg[k]=Number(raw[k]);
+ if(raw.elev!==undefined)cfg.elev=has(Number(raw.elev))?Number(raw.elev):650;
+ for(const k of ['name','town','zip','equip','place','calib'])if(cfg[k]!==undefined)cfg[k]=String(cfg[k]);
+ const out={cfg,readings:[]};let bad=0;
+ for(const x of (d&&Array.isArray(d.readings)?d.readings:[])){
+  if(!x||typeof x!=='object'||!has(x.ts)||!has(x.t)||x.t<RANGE.t[0]||x.t>RANGE.t[1]){bad++;continue}
+  const y={ts:x.ts,t:x.t};
+  for(const k of ['h','p','w','g','r'])if(has(x[k])&&x[k]>=RANGE[k][0]&&x[k]<=RANGE[k][1])y[k]=x[k];
+  if(Object.prototype.hasOwnProperty.call(SKY,x.sky))y.sky=x.sky;
+  if(typeof x.src==='string'&&x.src)y.src=x.src;
+  out.readings.push(y)}
+ skipped=bad;if(bad)console.warn(bad+' reading(s) left out of the display: incomplete or out of range');return out}
+const sec=(n,fn)=>{try{return fn()}catch(e){console.error(n,e);return '<section><p class="muted">The '+n+' section could not be shown right now.</p></section>'}};
 function scene(sky){
  const cloud=(x,y,k)=>'<path transform="translate('+x+' '+y+') scale('+k+')" d="M10 30a12 12 0 0 1 4-23a20 20 0 0 1 36-2a14 14 0 0 1 22 9a9 9 0 0 1-2 16z" fill="#dce8ff"/>';
  const sun=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="26" fill="#ffd23f"/><circle cx="'+x+'" cy="'+y+'" r="36" fill="none" stroke="#ffd23f" stroke-width="6" stroke-dasharray="5 9"/>';
@@ -142,12 +166,12 @@ function verify(rs){if(!fc||!Array.isArray(fc.runs))return '';
 
 function current(rs){
  const x=rs[rs.length-1];
- if(!x)return '<section class="panel"><h2>No readings yet</h2><p class="muted">Current conditions, alerts and history appear here after the first reading is added'+(canEdit?' using the form below.':'.')+'</p></section>';
+ if(!x)return !loaded?'<section class="panel"><h2>Loading readings…</h2></section>':loadFailed?'<section class="panel"><h2>Readings unavailable</h2><p class="muted">Could not load the station readings. Refresh to try again. The forecast, warnings and air quality below do not depend on them.</p></section>':'<section class="panel"><h2>No readings yet</h2><p class="muted">Current conditions, alerts and history appear here after the first reading is added'+(canEdit?' using the form below.':'.')+'</p></section>';
  const old=Date.now()-x.ts>STALE,a=old?[]:alerts(x);
- const rainDay=rs.filter(y=>day(y.ts)===day(x.ts)&&has(y.r)).map(y=>y.r);
+ const rainTop=rs.filter(y=>day(y.ts)===day(x.ts)&&has(y.r)).reduce((a,y)=>!a||y.r>a.r?y:a,null);
  const arrow=(k,step)=>{const prev=rs.slice(0,-1).reverse().find(y=>has(y[k])&&x.ts-y.ts<=12*36e5);
   if(!has(x[k])||!prev)return '';const d=x[k]-prev[k];return '<span class="arrow">'+(d>step?'↑':d<-step?'↓':'→')+'</span>'};
- const cells=[['Feels like',f(feels(x),'t')],['Dew point',f(dew(x.t,x.h),'t')],['Station pressure',f(x.p,'p')],['Sea-level pressure',has(x.p)?f(slp(x.p,x.t),'p')+' est.':'–'],['Wind',f(x.w,'w')+(x.src?'*':'')],['Gust',f(x.g,'g')+(x.src?'*':'')],['Rain that day',f(rainDay.length?Math.max(...rainDay):null,'r')]].filter(c=>c[1]!=='–');
+ const cells=[['Feels like',f(feels(x),'t')],['Dew point',f(dew(x.t,x.h),'t')],['Station pressure',f(x.p,'p')],['Sea-level pressure',has(x.p)?f(slp(x.p,x.t),'p')+' est.':'–'],['Wind',f(x.w,'w')+(x.src?'*':'')],['Gust',f(x.g,'g')+(x.src?'*':'')],['Rain that day',rainTop?f(rainTop.r,'r')+(rainTop.src?'*':''):'–']].filter(c=>c[1]!=='–');
  const at=o=>new Date(x.ts).toLocaleString('en-US',{timeZone:TZ,...o});
  return '<section>'+(a.map(s=>'<div class="alert" role="alert">'+esc(s)+'</div>').join(''))+
  '<div class="console"><div class="c-grid"><div class="c-out"><h2>Outdoor</h2>'+(x.t<=S.cfg.frost?'<p class="ice">❄ ICE</p>':'')+
@@ -157,7 +181,7 @@ function current(rs){
  '<div class="c-low"><div>'+(has(x.p)?'<div class="digits">'+seg(x.p.toFixed(2),'small')+'<span>inHg</span>'+arrow('p',.02)+'</div>':'')+'</div>'+moonIcon(elong(Date.now()))+'</div>'+pressureBars(rs)+'</div></div>'+
  '<div class="c-time"><span>Updated '+ago(x.ts)+'</span> <strong>'+at({hour:'numeric',minute:'2-digit'})+'</strong> <strong>'+at({weekday:'short'}).toUpperCase()+' '+at({month:'numeric',day:'numeric',year:'numeric'})+'</strong></div></div>'+
  (old?'<p><strong>This reading is more than 6 hours old, so station alerts are off.</strong></p>':a.length?'':'<p class="muted">No station alerts.</p>')+
- (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(x.src?'<p class="muted">* Wind and gust are from '+esc(x.src)+', not this station.</p>':'')+'</section>'}
+ (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(x.src||(rainTop&&rainTop.src)?'<p class="muted">* Not measured by this station'+(x.src?': from '+esc(x.src):'')+'.</p>':'')+'</section>'}
 
 const sentences=t=>String(t||'').split(/(?<=[.!?])\s+/);
 const HAZ=[['Thunderstorms',/thunder|lightning|t-?storm/i],['Severe weather',/severe|damaging|tornado|hail/i],['Freezing rain or ice',/freezing rain|sleet|freezing drizzle|ice accumulation|glaze/i],
@@ -172,31 +196,42 @@ function hazards(){const ps=(nws&&nws.periods||[]).slice(0,4),out=new Map();
   if(p.temperature<=10)add('Very cold',p.name,'Temperature near '+p.temperature+'°'+p.temperatureUnit+'.');
   if(p.temperature>=90)add('Heat',p.name,'Temperature near '+p.temperature+'°'+p.temperatureUnit+'.')});
  return [...out].map(([k,v])=>({name:k,...v}))}
+const clock12=ms=>new Date(ms).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+const untilTxt=ms=>new Date(ms).toLocaleString('en-US',{timeZone:TZ,weekday:'short',hour:'numeric',minute:'2-digit'});
+const tmo=(u,ms)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||10000);return fetch(u,{signal:c.signal}).finally(()=>clearTimeout(t))};
+const getJ=async u=>{const r=await tmo(u);if(!r.ok)throw r.status;return r.json()};
+// Open-Meteo returns Eastern wall-clock times with no offset; convert them correctly in both EST and EDT
+const wallET=ms=>{const p={};new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(ms).forEach(x=>p[x.type]=x.value);return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute)};
+const etMs=str=>{const u=Date.parse(str+':00Z');if(!isFinite(u))return NaN;const x=u-(wallET(u)-u);return u-(wallET(x)-x)};
+const hm=str=>{const m=/T(\d\d):(\d\d)/.exec(str||'');if(!m)return '';const h=+m[1];return (h%12||12)+':'+m[2]+' '+(h<12?'AM':'PM')};
+const ALERT_EVERY=18e4,FRESH=6e5;
 function hazardStrip(){
- const link='<a href="https://www.weather.gov/dtx/" target="_blank" rel="noopener">weather.gov</a>';
- if(!nws)return '<section class="hazards"><p class="muted">Checking for weather hazards…</p></section>';
+ const link='<a href="https://forecast.weather.gov/MapClick.php?lat='+Number(S.cfg.lat)+'&lon='+Number(S.cfg.lon)+'" target="_blank" rel="noopener">weather.gov</a>';
+ if(!nws||!nws.alertsTry||!nws.periodsTry)return '<section class="hazards"><h2>Hazards</h2><p class="muted">Checking for weather hazards…</p></section>';
  const parts=[];
- if(nws.alertsOK)nws.alerts.forEach(a=>parts.push('<li class="'+(/extreme|severe/i.test(a.severity)?'sev':'')+'"><strong>'+esc(a.event||'Alert')+'</strong>'+(a.headline&&a.headline!==a.event?'<span>'+esc(a.headline)+'</span>':'')+'</li>'));
+ nws.alerts.forEach(a=>parts.push('<li class="'+(/extreme|severe/i.test(a.severity)?'sev':'')+'"><strong>'+esc(a.event||'Alert')+'</strong>'+(a.headline&&a.headline!==a.event?'<span>'+esc(a.headline)+'</span>':'')+(a.until?'<span>Until '+esc(untilTxt(a.until))+'</span>':'')+'</li>'));
  if(air&&air.aqi>=151){const v=Math.round(air.aqi),b=band(v);parts.unshift('<li class="'+(v>=201?'sev':'')+'"><strong>Air quality: '+esc(b[1])+'</strong><span>US AQI '+v+(v>500?', above the top of the official scale':'')+'. '+esc(b[2])+'</span></li>')}
  if(nws.periodsOK)hazards().forEach(h=>parts.push('<li><strong>'+esc(h.name)+'</strong> · '+esc(h.when)+'<span>'+esc(h.txt)+'</span></li>'));
  const missing=[!nws.alertsOK?'official warnings':'',!nws.periodsOK?'the forecast':''].filter(Boolean).join(' and ');
- const note=missing?'<p><strong>Could not check '+missing+'.</strong> See '+link+' before relying on this page.</p>':
+ const old=Date.now()-nws.alertsOkAt>FRESH;
+ const note=missing?'<p><strong>Could not check '+missing+'.</strong> '+(nws.alerts.length&&!nws.alertsOK?'The alerts above may be out of date. ':'')+'See '+link+' before relying on this page.</p>':
   (parts.length?'':'<p class="muted">No warnings, thunderstorms, ice, heavy rain, snow or high wind in the National Weather Service forecast for the next 48 hours.</p>');
- return '<section class="hazards"><h2>Hazards</h2>'+(parts.length?'<ul class="haz">'+parts.join('')+'</ul>':'')+note+'<p class="muted">Pulled from the full National Weather Service forecast text, not the one-word summary.</p></section>'}
+ const stamp=!nws.alertsOkAt?'':old?'<p class="stamp"><strong>Warnings last checked successfully at '+esc(clock12(nws.alertsOkAt))+', more than 10 minutes ago. Trying again every 3 minutes.</strong></p>':'<p class="muted stamp">Warnings checked '+esc(clock12(nws.alertsOkAt))+'. This page checks again every 3 minutes while it is open.</p>';
+ return '<section class="hazards"><h2>Hazards</h2>'+(parts.length?'<ul class="haz">'+parts.join('')+'</ul>':'')+note+stamp+'<p class="muted">Pulled from the full National Weather Service forecast text, not the one-word summary. Details: '+link+'.</p></section>'}
 
 // Air quality: Open-Meteo (CAMS model). The US AQI can run past 500, so the bar stretches instead of stopping at the top.
-let air=null;
+let air=null,airAt=0;
 const AQI=[[50,'Good','Air quality is satisfactory.','#00c853'],[100,'Moderate','Unusually sensitive people should limit long outdoor exertion.','#ffd600'],
  [150,'Unhealthy for sensitive groups','People with asthma, heart or lung disease, children and older adults should limit time outside.','#ff7e00'],
  [200,'Unhealthy','Everyone may be affected. Limit time outside.','#e53935'],[300,'Very unhealthy','Avoid outdoor activity. Sensitive groups should stay indoors.','#8e44ad'],
  [500,'Hazardous','Everyone should avoid outdoor activity.','#7e0023'],[Infinity,'Beyond the scale','Above the top of the official 0 to 500 scale. Treat it as hazardous: stay indoors with windows closed.','#3d000f']];
 const band=v=>AQI.find(b=>v<=b[0]);
 async function loadAir(){const u='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+Number(S.cfg.lat)+'&longitude='+Number(S.cfg.lon)+'&current=us_aqi,pm2_5&hourly=us_aqi&forecast_days=2&timezone=America%2FNew_York';
- try{const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json(),c=j.current||{};if(!has(c.us_aqi))throw 0;
+ try{const r=await tmo(u);if(!r.ok)throw 0;const j=await r.json(),c=j.current||{};if(!has(c.us_aqi))throw 0;
   const now=Date.now(),H=j.hourly||{time:[],us_aqi:[]};let worst=null;
-  H.time.forEach((t,i)=>{const ms=Date.parse(t+':00-05:00')||0,v=H.us_aqi[i];if(has(v)&&ms>=now-36e5&&ms<=now+864e5&&(!worst||v>worst.v))worst={v,t:t}});
+  H.time.forEach((t,i)=>{const ms=etMs(t)||0,v=H.us_aqi[i];if(has(v)&&ms>=now-36e5&&ms<=now+864e5&&(!worst||v>worst.v))worst={v,t:t}});
   air={aqi:c.us_aqi,pm:has(c.pm2_5)?c.pm2_5:null,time:c.time,worst}}
- catch(e){air=false}keep()}
+ catch(e){air=false}airAt=Date.now();keep()}
 function airSection(){if(air===null)return '';
  const head='<section><h2>Air quality</h2>';
  if(air===false)return head+'<p class="muted">Could not load air quality right now. Check <a href="https://www.airnow.gov/" target="_blank" rel="noopener">AirNow</a> before relying on this page.</p></section>';
@@ -205,22 +240,32 @@ function airSection(){if(air===null)return '';
  const seg=cols.map((c,i)=>'<i style="left:'+starts[i]/max*100+'%;width:'+((starts[i+1]||500)-starts[i])/max*100+'%;background:'+c+'"></i>').join('')+
   (over?'<i class="past" style="left:'+500/max*100+'%;width:'+(max-500)/max*100+'%"></i>':'');
  const pos=Math.min(99.5,v/max*100);
- const w=air.worst&&air.worst.v>v+10?'<p>Worst expected in the next 24 hours: <strong>AQI '+Math.round(air.worst.v)+'</strong> ('+esc(band(air.worst.v)[1])+') '+(()=>{const d=new Date(air.worst.t+':00-05:00'),k=x=>x.toLocaleDateString('en-US',{timeZone:TZ});return (k(d)===k(new Date())?'today':'tomorrow')+' around '+d.toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric'})})()+'.</p>':'';
+ const w=air.worst&&air.worst.v>v+10?'<p>Worst expected in the next 24 hours: <strong>AQI '+Math.round(air.worst.v)+'</strong> ('+esc(band(air.worst.v)[1])+') '+(()=>{const d=new Date(etMs(air.worst.t)),k=x=>x.toLocaleDateString('en-US',{timeZone:TZ});return (k(d)===k(new Date())?'today':'tomorrow')+' around '+d.toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric'})})()+'.</p>':'';
  return head+'<div class="panel"><div class="aqi"><span class="aqinum">'+v+'</span><div><strong>'+esc(b[1])+'</strong>'+(over?'<br><strong>Off the official 0 to 500 scale</strong>':'')+'<br><span class="muted">US AQI'+(air.pm!==null?' · fine particles (PM2.5) '+air.pm.toFixed(1)+' µg/m³':'')+'</span></div></div>'+
   '<div class="aqibar" role="img" aria-label="Air quality index '+v+' on a scale that extends past 500 when needed">'+seg+'<b style="left:'+pos+'%"></b></div>'+
   '<div class="aqiticks"><span>0</span><span style="left:'+500/max*100+'%">500'+(over?' (top of official scale)':'')+'</span>'+(over?'<span style="right:0">'+v+'</span>':'')+'</div>'+
   '<p>'+esc(b[2])+'</p>'+w+
-  '<p class="muted">Computer model estimate for the area, about 45 km wide, from Open-Meteo using CAMS data. It can lag behind or miss thick smoke near you. Check <a href="https://www.airnow.gov/" target="_blank" rel="noopener">AirNow</a> for readings from air monitors.</p></div></section>'}
+  '<p class="muted">Computer model estimate for the area, about 45 km wide, from Open-Meteo using CAMS data'+(hm(air.time)?' (model time '+hm(air.time)+' Eastern)':'')+'. It can lag behind or miss thick smoke near you. Check <a href="https://www.airnow.gov/" target="_blank" rel="noopener">AirNow</a> for readings from air monitors.</p></div></section>'}
 
 function forecast(){const c=S.cfg;
  const link='<a href="https://forecast.weather.gov/MapClick.php?lat='+Number(c.lat)+'&lon='+Number(c.lon)+'" target="_blank" rel="noopener">Full National Weather Service forecast</a>';
- const rows=nws&&nws.periods.length?'<div class="panel">'+nws.periods.map(p=>'<div class="fc"><strong>'+esc(p.name)+'</strong><span class="deg">'+esc(p.temperature)+'°'+esc(p.temperatureUnit)+'</span><span class="muted">'+esc(p.detailedForecast||p.shortForecast)+'</span></div>').join('')+'</div>':'<p class="muted">'+(nws?'The forecast could not be loaded.':'Loading forecast…')+'</p>';
+ const rows=nws&&nws.periods.length?'<div class="panel">'+nws.periods.map(p=>'<div class="fc"><strong>'+esc(p.name)+'</strong><span class="deg">'+esc(p.temperature)+'°'+esc(p.temperatureUnit)+'</span><span class="muted">'+esc(p.detailedForecast||p.shortForecast)+'</span></div>').join('')+'</div>':'<p class="muted">'+(nws&&nws.periodsTry?'The forecast could not be loaded.':'Loading forecast…')+'</p>';
  return '<section><h2>Forecast for '+esc(c.town)+'</h2>'+rows+'<p>'+link+'</p><p class="muted">Forecast and warnings from the National Weather Service. Station alerts above come from hand-entered readings.</p></section>'}
-async function loadForecast(){const at=Number(S.cfg.lat)+','+Number(S.cfg.lon),get=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
- const [p,a]=await Promise.allSettled([get('https://api.weather.gov/points/'+at).then(j=>get(j.properties.forecast)),get('https://api.weather.gov/alerts/active?point='+at)]);
- nws={periodsOK:p.status==='fulfilled',alertsOK:a.status==='fulfilled',
-  periods:p.status==='fulfilled'?p.value.properties.periods.slice(0,6).map(x=>({name:x.name,temperature:x.temperature,temperatureUnit:x.temperatureUnit,shortForecast:x.shortForecast,detailedForecast:x.detailedForecast,windSpeed:x.windSpeed})):[],
-  alerts:a.status==='fulfilled'?a.value.features.map(x=>({event:x.properties.event,severity:x.properties.severity,headline:x.properties.headline})):[]};keep()}
+const nwsBase=()=>({periodsOK:false,alertsOK:false,periods:[],alerts:[],alertsAt:0,alertsOkAt:0,periodsAt:0,alertsTry:false,periodsTry:false});
+let fcUrl='',fcKey='';
+const pointKey=()=>Number(S.cfg.lat)+','+Number(S.cfg.lon);
+async function loadAlerts(){nws=nws||nwsBase();
+ try{const a=await getJ('https://api.weather.gov/alerts/active?point='+pointKey());if(!a||!Array.isArray(a.features))throw 0;
+  nws.alerts=a.features.map(x=>({event:x.properties.event,severity:x.properties.severity,headline:x.properties.headline,until:Date.parse(x.properties.ends||x.properties.expires)||0}));nws.alertsOK=true;nws.alertsOkAt=Date.now()}
+ catch(e){nws.alertsOK=false}
+ nws.alertsTry=true;nws.alertsAt=Date.now();keep()}
+async function loadForecast(){nws=nws||nwsBase();const at=pointKey();
+ try{let u=fcKey===at?fcUrl:'';
+  if(!u){const j=await getJ('https://api.weather.gov/points/'+at);u=j.properties.forecast;if(typeof u!=='string')throw 0;fcUrl=u;fcKey=at}
+  const f=await getJ(u),ps=f.properties.periods;if(!Array.isArray(ps)||!ps.length)throw 0;
+  nws.periods=ps.slice(0,6).map(x=>({name:x.name,temperature:x.temperature,temperatureUnit:x.temperatureUnit,shortForecast:x.shortForecast,detailedForecast:x.detailedForecast,windSpeed:x.windSpeed}));nws.periodsOK=true}
+ catch(e){nws.periodsOK=false;fcKey=''}
+ nws.periodsTry=true;nws.periodsAt=Date.now();keep()}
 
 // Moon: elongation from the sun, main terms of Meeus, Astronomical Algorithms ch. 48
 function elong(ts){const T=(ts/864e5+2440587.5-2451545)/36525,R=Math.PI/180;
@@ -255,8 +300,8 @@ function pressureBars(rs){const d=rs.filter(x=>has(x.p)).slice(-6);if(!d.length)
 
 function glance(rs){const d=rs.filter(x=>day(x.ts)===day(Date.now()));
  const top=(k,pick)=>{const v=d.map(x=>x[k]).filter(has);return v.length?pick(...v):null};
- const cells=[['High',f(top('t',Math.max),'t')],['Low',f(top('t',Math.min),'t')],['Peak wind',f(top('w',Math.max),'w')],['Peak gust',f(top('g',Math.max),'g')],['Rain',f(top('r',Math.max),'r')]].filter(c=>c[1]!=='–');
- return '<section><h2>Today at a glance</h2><div class="panel">'+(d.length?'<dl class="glance">'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl><p class="muted">From '+d.length+(d.length===1?' reading':' readings')+' today.</p>':'<p class="muted">No readings yet today.</p>')+'</div></section>'}
+ const st=k=>d.some(x=>x.src&&has(x[k]))?'*':'',cells=[['High',f(top('t',Math.max),'t')],['Low',f(top('t',Math.min),'t')],['Peak wind',f(top('w',Math.max),'w')+(top('w',Math.max)!==null?st('w'):'')],['Peak gust',f(top('g',Math.max),'g')+(top('g',Math.max)!==null?st('g'):'')],['Rain',f(top('r',Math.max),'r')+(top('r',Math.max)!==null?st('r'):'')]].filter(c=>c[1]!=='–');
+ return '<section><h2>Today at a glance</h2><div class="panel">'+(d.length?'<dl class="glance">'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl><p class="muted">From '+d.length+(d.length===1?' reading':' readings')+' today.'+(cells.some(c=>c[1].endsWith('*'))?' * Not measured by this station.':'')+'</p>':'<p class="muted">No readings yet today.</p>')+'</div></section>'}
 
 // Picture of conditions at the time of the latest reading, drawn from measured values only
 function outdoorArt(x){const t=x.t,sn=sun(x.ts),night=x.ts<sn.rise||x.ts>sn.set;
@@ -325,12 +370,12 @@ function chart(rs){
 
 function records(rs){
  const best=(k,s)=>rs.filter(x=>has(x[k])).sort((a,b)=>s*(b[k]-a[k]))[0];
- const list=[['Highest temperature','t',1],['Lowest temperature','t',-1],['Strongest gust','g',1],['Most rain in a day','r',1]].map(([l,k,s])=>{const x=best(k,s);return x?'<tr><td>'+l+'</td><td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g')?'*':'')+'</td><td>'+when(x.ts)+'</td></tr>':''}).join('');
- return '<section><h2>Station records</h2><div class="scroll"><table>'+list+'</table></div></section>'}
+ const list=[['Highest temperature','t',1],['Lowest temperature','t',-1],['Strongest gust','g',1],['Most rain in a day','r',1]].map(([l,k,s])=>{const x=best(k,s);return x?'<tr><td>'+l+'</td><td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g'||k==='r')?'*':'')+'</td><td>'+when(x.ts)+'</td></tr>':''}).join('');
+ return '<section><h2>Station records</h2><div class="scroll"><table>'+list+'</table></div>'+(rs.some(x=>x.src&&(has(x.w)||has(x.g)||has(x.r)))?'<p class="muted">* Not measured by this station.</p>':'')+'</section>'}
 
 function log(rs){
  return '<section><h2>Recent readings</h2><div class="scroll"><table><tr><th>Time</th>'+Object.values(M).map(m=>'<th>'+m[0]+'</th>').join('')+(canEdit?'<th></th>':'')+'</tr>'+
- rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g')&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div>'+(rs.some(x=>x.src)?'<p class="muted">* From another weather source, not this station.</p>':'')+'</section>'}
+ rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g'||k==='r')&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div>'+(rs.some(x=>x.src)?'<p class="muted">* From another weather source, not this station.</p>':'')+'</section>'}
 
 const field=(id,label,attrs)=>'<label for="'+id+'">'+label+'<input id="'+id+'" '+attrs+'></label>';
 function owner(){const c=S.cfg,n=(id,l,min,max,step,extra)=>field(id,l,'type="number" inputmode="decimal" min="'+min+'" max="'+max+'" step="'+step+'" '+(extra||''));
@@ -340,9 +385,10 @@ function owner(){const c=S.cfg,n=(id,l,min,max,step,extra)=>field(id,l,'type="nu
 
 function signin(){return '<details class="panel" id="signin"><summary>Station owner</summary>'+(token?'<p class="muted">Signed in on this device.</p><button type="button" id="out">Sign out</button>':'<form id="key">'+field('tok','GitHub access token','type="password" required autocomplete="off"')+'<button class="primary">Sign in</button></form><p class="muted">Only the station owner needs this. The token stays in this browser.</p>')+'</details>'}
 
+function footer(){return '<footer class="site"><p><strong>Beta.</strong> Not an official weather source. For safety decisions use <a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a> and your local emergency alerts. Station readings are entered by hand and can be hours old.</p><p class="muted">Forecast and warnings: National Weather Service. Air quality: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), using Copernicus Atmosphere Monitoring Service information. Fonts: Barlow via Google Fonts. Version '+VERSION+' · <a href="https://github.com/'+REPO+'" target="_blank" rel="noopener">Source and data</a></p></footer>'}
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><div class="rainbow" aria-hidden="true"><svg viewBox="0 0 300 150" aria-hidden="true" focusable="false"><defs><radialGradient id="rbfade" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="rbmask"><rect width="300" height="150" fill="url(#rbfade)"/></mask><filter id="rbblur"><feGaussianBlur stdDeviation="1.1"/></filter></defs><g mask="url(#rbmask)"><g fill="none" stroke-width="6.5" filter="url(#rbblur)"><path d="M10 150A140 140 0 0 1 290 150" stroke="#e9a3a3"/><path d="M16 150A133 133 0 0 1 283 150" stroke="#efc79b"/><path d="M23 150A127 127 0 0 1 277 150" stroke="#efe5a4"/><path d="M29 150A120 120 0 0 1 270 150" stroke="#b6dcb2"/><path d="M36 150A114 114 0 0 1 264 150" stroke="#a5d4e4"/><path d="M42 150A107 107 0 0 1 257 150" stroke="#aab0e7"/><path d="M49 150A101 101 0 0 1 251 150" stroke="#d0a8dd"/></g></g></svg></div><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+hazardStrip()+current(rs)+(rs.length?glance(rs):'')+forecast()+airSection()+verify(rs)+sunPanel()+moon()+(canEdit?owner():'')+(rs.length?chart(rs)+records(rs)+log(rs):'')+stationInfo()+signin()+'</main>';
+ $('app').innerHTML='<main><header><div class="rainbow" aria-hidden="true"><svg viewBox="0 0 300 150" aria-hidden="true" focusable="false"><defs><radialGradient id="rbfade" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="rbmask"><rect width="300" height="150" fill="url(#rbfade)"/></mask><filter id="rbblur"><feGaussianBlur stdDeviation="1.1"/></filter></defs><g mask="url(#rbmask)"><g fill="none" stroke-width="6.5" filter="url(#rbblur)"><path d="M10 150A140 140 0 0 1 290 150" stroke="#e9a3a3"/><path d="M16 150A133 133 0 0 1 283 150" stroke="#efc79b"/><path d="M23 150A127 127 0 0 1 277 150" stroke="#efe5a4"/><path d="M29 150A120 120 0 0 1 270 150" stroke="#b6dcb2"/><path d="M36 150A114 114 0 0 1 264 150" stroke="#a5d4e4"/><path d="M42 150A107 107 0 0 1 257 150" stroke="#aab0e7"/><path d="M49 150A101 101 0 0 1 251 150" stroke="#d0a8dd"/></g></g></svg></div><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+sec('Hazards',hazardStrip)+sec('Current conditions',()=>current(rs))+(canEdit&&skipped?'<p class="muted">'+skipped+' saved reading'+(skipped===1?' was':'s were')+' left out of the display because '+(skipped===1?'it is':'they are')+' incomplete or out of range. Check data.json.</p>':'')+(rs.length?sec('Today at a glance',()=>glance(rs)):'')+sec('Forecast',forecast)+sec('Air quality',airSection)+sec('Forecast check',()=>verify(rs))+sec('Sunrise and sunset',sunPanel)+sec('Moon',moon)+(canEdit?sec('Owner tools',owner):'')+(rs.length?sec('History',()=>chart(rs))+sec('Station records',()=>records(rs))+sec('Recent readings',()=>log(rs)):'')+sec('About this station',stationInfo)+sec('Station owner',signin)+'</main>'+footer();
  $('msg').hidden=!msg}
 
 let busy=false;
@@ -356,7 +402,7 @@ async function save(change,form){
  if(busy)return;busy=true;say('Saving…');
  try{const file=await gh(),next=change(JSON.parse(unb64(file.content)));
   await gh({method:'PUT',body:JSON.stringify({message:'Update weather data',sha:file.sha,content:b64(JSON.stringify(next,null,1)+'\n')})});
-  S=next;msg='Saved. Visitors will see it in a few minutes.';if(form)$(form).reset();keep();say(msg)}
+  S=clean(next);msg='Saved. Visitors will see it in a few minutes.';if(form)$(form).reset();keep();say(msg)}
  catch(e){say(e===401?'GitHub rejected the token. Sign out and paste a new one.':e===403||e===404?'The token cannot write to this repository. Check its repository and Contents permission.':e===409?'The data changed while saving. Try again.':'Not saved. Check your connection and try again.')}
  busy=false}
 // only accept a token GitHub itself accepts for this repository
@@ -368,11 +414,11 @@ async function signIn(t){
   token=t;try{localStorage.setItem('ff-token',t)}catch(e){}canEdit=true;msg='';busy=false;await load();return}
  catch(e){busy=false;say(e===401?'That token is not valid.':'That token cannot write to this site.')}}
 async function load(){
- try{if(token)S=JSON.parse(unb64((await gh()).content));
-  else{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw r.status;S=await r.json()}}
- catch(e){if(token&&e===401){token='';canEdit=false;try{localStorage.removeItem('ff-token')}catch(_){}}
+ try{if(token)S=clean(JSON.parse(unb64((await gh()).content)));
+  else{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw r.status;S=clean(await r.json())}loadFailed=false;loaded=true;if(/^(Could not|Your saved token)/.test(msg))msg=''}
+ catch(e){loadFailed=true;if(token&&e===401){token='';canEdit=false;try{localStorage.removeItem('ff-token')}catch(_){}}
   msg=token?'Could not read from GitHub. Check your connection.':e===401?'Your saved token stopped working, so you were signed out.':'Could not load readings. Refresh to try again.'}
- keep()}
+ loaded=true;keep()}
 
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
  if(id==='add'){const at=$('at').value,x={ts:at?new Date(at).getTime():Date.now()};
@@ -394,11 +440,17 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 // re-render without losing anything half-typed
 function keep(){const v=[...document.querySelectorAll('input,select')].map(i=>[i.id,i.value]),open=[...document.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent);
  render();v.forEach(([i,val])=>{if($(i))$(i).value=val});document.querySelectorAll('details').forEach(d=>d.open=open.includes(d.querySelector('summary').textContent))}
+const startKey=pointKey();
 render();
-load().then(()=>{loadForecast();loadVerify();loadAir()});
+loadAlerts();loadForecast();loadAir();
+load().then(()=>{loadVerify();if(pointKey()!==startKey){loadAlerts();loadForecast();loadAir()}});
 setInterval(()=>{if(!document.activeElement?.matches('input,select'))keep()},6e4);
 setInterval(()=>{if(!token&&!document.activeElement?.matches('input,select'))load()},3e5);
-setInterval(()=>{loadForecast();loadAir()},18e5);
+setInterval(()=>{if(!document.hidden)loadAlerts()},ALERT_EVERY);
+setInterval(()=>{if(!document.hidden){loadForecast();loadAir()}},18e5);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;
+ if(!nws||Date.now()-nws.alertsAt>12e4)loadAlerts();if(!nws||Date.now()-nws.periodsAt>18e5)loadForecast();if(!airAt||Date.now()-airAt>18e5)loadAir()});
+window.addEventListener('pageshow',e=>{if(e.persisted){loadAlerts();loadForecast();loadAir()}});
 })();
 </script>
 </body>
