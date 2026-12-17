@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-beta.2
+
+- New "Drone conditions" card after the Forecast. It rates the next hours Good, Marginal or Poor for a small consumer drone using the last reading (if under 3 hours old), the next two National Weather Service forecast periods, and daylight. Every reason is listed and the thresholds are printed on the card. It does not count or predict drones.
+
 ## 0.9.0-beta.1
 
 - Readings now live in a separate repository, `ferndale-forecast-data`. The site reads `data.json` from there. The owner token is limited to that repository, so it can no longer change the site's code.
