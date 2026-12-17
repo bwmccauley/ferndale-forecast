@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-beta.3
+
+- The drone card is now "Drone weather", a percentage instead of Good/Marginal/Poor. It multiplies factors for wind, gusts, rain/snow/thunder, fog, temperature and darkness. Every factor that lowers it is listed. It is a weather index only; it does not count or detect drones.
+
 ## 0.9.0-beta.2
 
 - New "Drone conditions" card after the Forecast. It rates the next hours Good, Marginal or Poor for a small consumer drone using the last reading (if under 3 hours old), the next two National Weather Service forecast periods, and daylight. Every reason is listed and the thresholds are printed on the card. It does not count or predict drones.
