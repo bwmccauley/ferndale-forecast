@@ -3,7 +3,7 @@ title: Rotate exposed token
 type: wayfinder:task
 mode: HITL
 status: open
-claimed-by:
+claimed-by: bwmccauley
 blocked-by: none
 ---
 
