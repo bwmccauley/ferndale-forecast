@@ -3,7 +3,7 @@ title: Reading schema and provenance
 type: wayfinder:grilling
 mode: HITL
 status: open
-claimed-by:
+claimed-by: bwmccauley
 blocked-by: 05-wind-gust-rain-source
 ---
 
