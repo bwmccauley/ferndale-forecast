@@ -3,7 +3,7 @@ title: Release process and monitoring
 type: wayfinder:grilling
 mode: HITL
 status: open
-claimed-by:
+claimed-by: bwmccauley
 blocked-by: none
 ---
 
