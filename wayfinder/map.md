@@ -34,6 +34,7 @@ Out-of-box facts: data lives in `bwmccauley/ferndale-forecast-data` (`data.json`
 - [Token and page hardening](tickets/10-token-and-page-hardening.md): ship a meta content-security policy (GitHub Pages cannot set headers); split into `index.html`, `app.js`, `style.css` with an unchanged console look; self-host Barlow; token session-only with an optional remember box; five allowed connections, any new one recorded in the changelog; a short `SECURITY.md`.
 - [Records across mixed sources](tickets/12-records-across-mixed-sources.md): wind, gust and rain records stay, labelled with source and date range; missing is never 0; live NWS wind never enters records; chart lines break across gaps over about 12 hours; pressure bars use the console's fixed scale.
 - [Saved outside observations](tickets/13-saved-outside-observations.md): not in v1.0.0; live NWS display only; revisit after about a month of live wind or if the Apple comparison shows the station is a good stand-in; if added, a separate file with station and time on every row.
+- [Station hardware in or out](tickets/14-station-hardware-in-or-out.md): out of scope for v1.0.0; a later effort; triggers are stopping hand entry, finding a mounting spot, or wanting own wind and rain; the console stays a labelled source.
 - [Research: NWS observations](tickets/03-research-nws-observations.md): KDET gives wind, gust, temperature and pressure with up to 20 minutes lag; rain is rounded to the centimetre, so weak; CORS unconfirmed; other stations not checked.
 - [Research: data delivery limits](tickets/04-research-data-delivery-limits.md): raw has about 5000 requests per hour per IP and no documented cache or CORS; an Action copy needs a cross-repo token and is switched off after 60 days of inactivity in public repos.
 
@@ -49,3 +50,4 @@ Graduated into tickets on 2026-12-18: token and page hardening, pressure mode an
 
 - **Counting or detecting drones** (a Remote ID receiver). A separate effort with its own hardware and privacy decisions. The Drone weather card stays a weather-only index.
 - **The non-data cards** (forecast, hazards, moon, air quality, drone weather) except where a data decision changes them.
+- **New station hardware** (wind and rain sensors, or a station with a data output). Ruled out of scope by [Station hardware in or out](tickets/14-station-hardware-in-or-out.md): v1.0.0 needs none. Returns only as a fresh effort.
