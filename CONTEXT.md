@@ -10,6 +10,10 @@ A public weather site for Ferndale, Michigan, fed by hand-entered readings from 
 
 **Outside source**: Any value in a reading that did not come from the console, such as wind from Apple Weather. Marked with an asterisk on the site.
 
+**Forecast picture** (`sky`): The picture in the console's "Next 12 To 24 Hours" panel: sunny, partly, cloudy, rain or snow.
+
+**Source**: Where a value in a reading came from. Console unless the reading says otherwise.
+
 **Station owner**: The one person who may add readings.
 
 **Data repo**: The repository that holds the readings and settings (`ferndale-forecast-data`), kept apart from the site's code.
