@@ -41,8 +41,6 @@ Out-of-box facts: data lives in `bwmccauley/ferndale-forecast-data` (`data.json`
 
 ## Not yet specified
 
-- **Accessibility of the data views.** Focus loss on the 60-second re-render, alert announcements, table semantics, control contrast. Site-wide rather than data-path: needs the owner's call on whether it belongs in this map (see the question at the end of the last session).
-- **Browser and device testing.** Real iOS Safari, Firefox and older iOS (a regex lookbehind risk), and CI browser tests. Same question as accessibility.
 - **Forecast check defect.** Likely compares forecast night lows with the wrong calendar day. A bug to fix, not a decision: it goes to the build list at handoff.
 
 Graduated into tickets on 2026-12-18: token and page hardening, pressure mode and elevation, records across mixed sources, saved outside observations, station hardware in or out, release process and monitoring.
@@ -52,3 +50,4 @@ Graduated into tickets on 2026-12-18: token and page hardening, pressure mode an
 - **Counting or detecting drones** (a Remote ID receiver). A separate effort with its own hardware and privacy decisions. The Drone weather card stays a weather-only index.
 - **The non-data cards** (forecast, hazards, moon, air quality, drone weather) except where a data decision changes them.
 - **New station hardware** (wind and rain sensors, or a station with a data output). Ruled out of scope by [Station hardware in or out](tickets/14-station-hardware-in-or-out.md): v1.0.0 needs none. Returns only as a fresh effort.
+- **Accessibility work and a full browser and device test matrix.** Ruled out of scope by the owner on 2026-12-18: site-wide rather than data path, so separate efforts. The small real-device check in the v1.0.0 checklist (an iPhone and one other browser) stays in scope as a smoke test, not a matrix. Known issues for the later effort: the whole page re-renders every 60 seconds and on each click (focus is lost, alerts are re-announced); tables lack captions and scope; control borders are low contrast; Firefox and WebKit untested; older iOS (a regex lookbehind) risk.
