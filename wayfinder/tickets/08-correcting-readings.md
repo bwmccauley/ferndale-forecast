@@ -3,7 +3,7 @@ title: Correcting readings
 type: wayfinder:grilling
 mode: HITL
 status: open
-claimed-by:
+claimed-by: bwmccauley
 blocked-by: 06-reading-schema-and-provenance
 ---
 
