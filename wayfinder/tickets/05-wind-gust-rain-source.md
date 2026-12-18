@@ -3,7 +3,7 @@ title: Wind gust rain source
 type: wayfinder:grilling
 mode: HITL
 status: open
-claimed-by:
+claimed-by: bwmccauley
 blocked-by: 03-research-nws-observations
 ---
 
