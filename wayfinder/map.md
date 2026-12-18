@@ -26,12 +26,14 @@ Out-of-box facts: data lives in `bwmccauley/ferndale-forecast-data` (`data.json`
 
 - [Entry routes and write access](tickets/01-entry-routes-and-write-access.md): the chat route is supported; the data check plus the site's tolerance of bad rows is the safety net; one owner; 90-day token with a reminder; the console clock is the observation time.
 - [Rotate the exposed token](tickets/02-rotate-exposed-token.md): done; new token limited to the data repo with a 90-day expiry; live sign-in verified.
+- [Wind, gust and rain source](tickets/05-wind-gust-rain-source.md): wind and gusts live from the nearest NWS station, labelled with station and age, not stored; no measured rain number (NWS rounds to the centimetre); direction shown live only; Apple copying stops after a week of comparison.
 - [Research: NWS observations](tickets/03-research-nws-observations.md): KDET gives wind, gust, temperature and pressure with up to 20 minutes lag; rain is rounded to the centimetre, so weak; CORS unconfirmed; other stations not checked.
 - [Research: data delivery limits](tickets/04-research-data-delivery-limits.md): raw has about 5000 requests per hour per IP and no documented cache or CORS; an Action copy needs a cross-repo token and is switched off after 60 days of inactivity in public repos.
 
 ## Not yet specified
 
-- **Station hardware.** Whether to add wind and rain sensors or replace the console with a station that has a data output. Hangs on the wind, gust and rain decision, budget and mounting.
+- **Station hardware.** Whether to add wind and rain sensors or replace the console with a station that has a data output. Wind now comes live from the NWS and there is no rain number, so this hangs on budget and mounting.
+- **Saved outside observations.** Whether a daily Action saves hourly NWS observations to a file so records such as peak wind can exist again. Hangs on the schema and data delivery decisions.
 - **Owner token and page hardening.** Token scope and storage beyond the 90-day token, a content-security policy (needs self-hosted fonts and the script and style split out of `index.html`). Hangs on the data delivery decision.
 - **Accessibility of the data views.** Focus loss on the 60-second re-render, alert announcements, table semantics, control contrast.
 - **Forecast check.** Likely compares forecast night lows with the wrong calendar day. Hangs on the schema and observation-time decisions.
