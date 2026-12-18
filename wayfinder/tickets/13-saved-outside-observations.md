@@ -3,7 +3,7 @@ title: Saved outside observations
 type: wayfinder:grilling
 mode: HITL
 status: open
-claimed-by:
+claimed-by: bwmccauley
 blocked-by: none
 ---
 
