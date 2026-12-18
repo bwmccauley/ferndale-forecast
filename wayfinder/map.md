@@ -24,7 +24,9 @@ Out-of-box facts: data lives in `bwmccauley/ferndale-forecast-data` (`data.json`
 
 ## Decisions so far
 
-(none yet)
+- [Entry routes and write access](tickets/01-entry-routes-and-write-access.md): the chat route is supported; the data check plus the site's tolerance of bad rows is the safety net; one owner; 90-day token with a reminder; the console clock is the observation time.
+- [Research: NWS observations](tickets/03-research-nws-observations.md): KDET gives wind, gust, temperature and pressure with up to 20 minutes lag; rain is rounded to the centimetre, so weak; CORS unconfirmed; other stations not checked.
+- [Research: data delivery limits](tickets/04-research-data-delivery-limits.md): raw has about 5000 requests per hour per IP and no documented cache or CORS; an Action copy needs a cross-repo token and is switched off after 60 days of inactivity in public repos.
 
 ## Not yet specified
 
