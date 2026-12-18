@@ -30,20 +30,17 @@ Out-of-box facts: data lives in `bwmccauley/ferndale-forecast-data` (`data.json`
 - [Reading schema and provenance](tickets/06-reading-schema-and-provenance.md): `schema: 2` with per-field `sources` listing only non-console values; fixed source names; per-field `*` with a named legend; migration verified value for value; Dec 13 provenance unconfirmed so all its values are marked outside; `sky` is the console's forecast picture; units fixed and documented.
 - [Public data delivery](tickets/07-public-data-delivery.md): GitHub Pages on the data repo (no secrets, no copy Action); new readings within 10 minutes; show the browser's last good copy with its age if loading fails, never the frozen repo copy; the frozen file moves to `backups/`; stay on github.io.
 - [Correcting readings](tickets/08-correcting-readings.md): an edit control in the owner box; values and sources editable, time not; deletion only in Git with a reason; a `corrected` timestamp and a small mark on the site; old and new values previewed before saving.
+- [Backup and restore](tickets/09-backup-and-restore.md): weekly snapshots into the site repo's `backups/` plus a copy the owner keeps outside GitHub; JSON and CSV; keep all; automatic check and one rehearsed restore; failure is visible and the footer shows the last backup date.
 - [Research: NWS observations](tickets/03-research-nws-observations.md): KDET gives wind, gust, temperature and pressure with up to 20 minutes lag; rain is rounded to the centimetre, so weak; CORS unconfirmed; other stations not checked.
 - [Research: data delivery limits](tickets/04-research-data-delivery-limits.md): raw has about 5000 requests per hour per IP and no documented cache or CORS; an Action copy needs a cross-repo token and is switched off after 60 days of inactivity in public repos.
 
 ## Not yet specified
 
-- **Station hardware.** Whether to add wind and rain sensors or replace the console with a station that has a data output. Wind now comes live from the NWS and there is no rain number, so this hangs on budget and mounting.
-- **Saved outside observations.** Whether a daily Action saves hourly NWS observations to a file so records such as peak wind can exist again. Hangs on the schema and data delivery decisions.
-- **Owner token and page hardening.** Token scope and storage beyond the 90-day token, a content-security policy (needs self-hosted fonts and the script and style split out of `index.html`). Hangs on the data delivery decision.
-- **Accessibility of the data views.** Focus loss on the 60-second re-render, alert announcements, table semantics, control contrast.
-- **Forecast check.** Likely compares forecast night lows with the wrong calendar day. Hangs on the schema and observation-time decisions.
-- **Pressure mode and elevation.** Whether the console reports absolute or relative pressure, and whether the 650 ft elevation is right; needs several days of readings compared with a nearby station's altimeter setting.
-- **Records and charts across mixed sources.** How records and charts treat station values versus outside values, and gaps. Hangs on the schema decision.
-- **Browser and device testing.** Real iOS Safari, Firefox and older iOS (a regex lookbehind risk) and CI browser tests.
-- **Release process and monitoring.** Versioning, changelog, a way to notice the site or the data going stale.
+- **Accessibility of the data views.** Focus loss on the 60-second re-render, alert announcements, table semantics, control contrast. Site-wide rather than data-path: needs the owner's call on whether it belongs in this map (see the question at the end of the last session).
+- **Browser and device testing.** Real iOS Safari, Firefox and older iOS (a regex lookbehind risk), and CI browser tests. Same question as accessibility.
+- **Forecast check defect.** Likely compares forecast night lows with the wrong calendar day. A bug to fix, not a decision: it goes to the build list at handoff.
+
+Graduated into tickets on 2026-12-18: token and page hardening, pressure mode and elevation, records across mixed sources, saved outside observations, station hardware in or out, release process and monitoring.
 
 ## Out of scope
 
