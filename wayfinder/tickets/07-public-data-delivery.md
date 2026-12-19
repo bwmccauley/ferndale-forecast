@@ -23,7 +23,7 @@ Decided (2026-12-18, with the owner, all recommended):
 - **Freshness target:** a new reading is visible within 10 minutes (Pages publish after a push plus the browser's 5-minute poll).
 - **Failure behaviour:** if the data cannot be loaded, show the last good copy stored in that browser, labelled with its age; if there is none, show a plain error. Never fall back to the frozen copy in the site repo.
 - **The frozen `data.json` in the site repo** moves to `backups/` as a labelled snapshot when the switch ships, so it is never mistaken for live data.
-- **Domain:** stay on `github.io` for v1.0.0. A custom domain is a later choice.
+- **Domain:** originally `github.io` for v1.0.0. Superseded 2026-12-19: the owner bought `ferndaleforecast.com` (Cloudflare, DNS only records, domain verified on GitHub, HTTPS enforced). The data repo stays on its `github.io` Pages address.
 - The owner's Station owner box keeps reading and writing through the GitHub API (fresh, not cached).
 - Not verified: Pages cache duration, publish latency and CORS headers (the research found no documentation; this must be checked once live with `curl -I`).
 

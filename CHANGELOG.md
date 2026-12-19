@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0-beta.4
+
+- The site now has its own address, https://ferndaleforecast.com/, with HTTPS. The old github.io address redirects to it. Readings stay on their own `github.io` address (the data repo's Pages site), which is one of the five allowed connections in the planned content-security policy.
+- Because the browser ties the owner sign-in to the address, the Station owner box needs one fresh sign-in on the new address.
+
 ## 0.9.0-beta.3
 
 - The drone card is now "Drone weather", a percentage instead of Good/Marginal/Poor. It multiplies factors for wind, gusts, rain/snow/thunder, fog, temperature and darkness. Every factor that lowers it is listed. It is a weather index only; it does not count or detect drones.

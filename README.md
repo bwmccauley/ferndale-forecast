@@ -2,7 +2,7 @@
 
 A small weather site for a backyard weather station in Ferndale, Michigan. It shows hand-entered station readings in the style of the station's own console, next to the National Weather Service forecast and warnings, air quality, moon phase and sun times.
 
-Live site: https://bwmccauley.github.io/ferndale-forecast/
+Live site: https://ferndaleforecast.com/ (the older address https://bwmccauley.github.io/ferndale-forecast/ redirects to it)
 
 **Status: beta (v0.8.1).** Not an official weather source. For safety decisions use [weather.gov](https://www.weather.gov/) and local emergency alerts.
 
