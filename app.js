@@ -6,7 +6,7 @@ const forget=()=>{for(const st of [sessionStorage,localStorage])try{st.removeIte
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
 let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
-const VERSION='0.9.0-beta.10';
+const VERSION='0.9.0-beta.11';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number'&&isFinite(v);
@@ -58,6 +58,7 @@ function clean(d){const raw=d&&typeof d.cfg==='object'&&d.cfg?d.cfg:{},cfg={...D
   if(x.sources&&typeof x.sources==='object'&&!Array.isArray(x.sources)){for(const k of ['t','h','p','w','g','r','sky'])if(typeof x.sources[k]==='string'&&x.sources[k]&&x.sources[k]!=='console'&&(k==='sky'?y.sky:has(y[k])))sr[k]=x.sources[k]}
   else if(typeof x.src==='string'&&x.src){const nm=/apple/i.test(x.src)?'apple':'other';for(const k of ['w','g','r'])if(has(y[k]))sr[k]=nm}
   if(Object.keys(sr).length)y.sources=sr;
+  if(has(x.corrected)&&x.corrected>=x.ts&&x.corrected<=Date.now()+864e5)y.corrected=x.corrected;
   out.readings.push(y)}
  skipped=bad;if(bad)console.warn(bad+' reading(s) left out of the display: incomplete or out of range');return out}
 const sec=(n,fn)=>{try{return fn()}catch(e){console.error(n,e);return '<section><p class="muted">The '+n+' section could not be shown right now.</p></section>'}};
@@ -111,7 +112,7 @@ function current(rs){
  '<div class="c-low"><div>'+(has(x.p)?'<div class="digits">'+seg(x.p.toFixed(2),'small')+'<span>inHg</span>'+arrow('p',.02)+'</div>':'')+'</div>'+moonIcon(elong(Date.now()))+'</div>'+pressureBars(rs)+'</div></div>'+
  '<div class="c-time"><span>Updated '+ago(x.ts)+'</span> <strong>'+at({hour:'numeric',minute:'2-digit'})+'</strong> <strong>'+at({weekday:'short'}).toUpperCase()+' '+at({month:'numeric',day:'numeric',year:'numeric'})+'</strong></div></div>'+
  (old?'<p><strong>This reading is more than 6 hours old, so station alerts are off.</strong></p>':a.length?'':'<p class="muted">No station alerts.</p>')+
- (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).length?'<p class="muted">* Not measured by this station: from '+esc(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).join(', '))+'.</p>':'')+liveWind()+'</section>'}
+ (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).length?'<p class="muted">* Not measured by this station: from '+esc(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).join(', '))+'.</p>':'')+(x.corrected?'<p class="muted">This reading was corrected on '+esc(dshort(x.corrected))+'.</p>':'')+liveWind()+'</section>'}
 
 const sentences=t=>String(t||'').split(/(?<=[.!?])\s+/);
 const HAZ=[['Thunderstorms',/thunder|lightning|t-?storm/i],['Severe weather',/severe|damaging|tornado|hail/i],['Freezing rain or ice',/freezing rain|sleet|freezing drizzle|ice accumulation|glaze/i],
@@ -356,13 +357,45 @@ function records(rs){
  return '<section><h2>Station records</h2><div class="scroll"><table>'+list+'</table></div>'+['g','r'].map(k=>{const xs=rs.filter(x=>from(x,k)&&has(x[k]));if(!xs.length)return '';const a=xs[0].ts,b=xs[xs.length-1].ts,dd=t=>new Date(t).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'});
   return '<p class="muted">* '+(k==='g'?'Gust':'Rain')+' records come from '+esc(srcList(xs,[k]).join(', '))+', '+(dd(a)===dd(b)?dd(a):dd(a)+' to '+dd(b))+'. This station does not measure them, so these records only change when such readings are added.</p>'}).join('')+'</section>'}
 
+const dshort=t=>new Date(t).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'});
 function log(rs){
  return '<section><h2>Recent readings</h2><div class="scroll"><table><tr><th>Time</th>'+Object.values(M).map(m=>'<th>'+m[0]+'</th>').join('')+(canEdit?'<th></th>':'')+'</tr>'+
- rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(from(x,k)&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div>'+(srcList(rs.slice(-20),['t','h','p','w','g','r']).length?'<p class="muted">* Not from this station: '+esc(srcList(rs.slice(-20),['t','h','p','w','g','r']).join(', '))+'.</p>':'')+'</section>'}
+ rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+(x.corrected?'<br><small>corrected '+esc(dshort(x.corrected))+'</small>':'')+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(from(x,k)&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-edit="'+x.ts+'">Edit</button></td>':'')+'</tr>').join('')+'</table></div>'+(srcList(rs.slice(-20),['t','h','p','w','g','r']).length?'<p class="muted">* Not from this station: '+esc(srcList(rs.slice(-20),['t','h','p','w','g','r']).join(', '))+'.</p>':'')+'</section>'}
 
 const field=(id,label,attrs)=>'<label for="'+id+'">'+label+'<input id="'+id+'" '+attrs+'></label>';
+// Correct a reading: values, forecast picture and sources can change; the time cannot. Review old and new first, then save.
+let editing=null;
+const EF=[['t','Temperature (°F)',-60,130,'0.1'],['h','Humidity (%)',0,100,'1'],['p','Pressure (inHg)',25,32,'0.01'],['w','Wind (mph)',0,200,'0.1'],['g','Gust (mph)',0,250,'0.1'],['r','Rain today so far (in)',0,30,'0.01']];
+const srcOf=(x,k)=>from(x,k)||'console',srcLabel=v=>v==='console'?'This console':srcName(v);
+const srcSelect=(id,cur)=>'<label for="'+id+'">Source<select id="'+id+'">'+['console','apple'].concat(cur!=='console'&&cur!=='apple'?[cur]:[]).map(v=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(srcLabel(v))+'</option>').join('')+'</select></label>';
+function editDiff(x,dr){const o=[];
+ for(const[k,l]of EF){const a=has(x[k])?x[k]:null,b=dr.vals[k];if(a!==b)o.push([l.replace(/ \(.*$/,''),a===null?'none':f(a,k),b===null?'none (removed)':f(b,k)])}
+ if((x.sky||'')!==dr.sky)o.push(['Forecast picture',SKY[x.sky]||'none',SKY[dr.sky]||'none']);
+ for(const k of ['w','g','r']){if(dr.vals[k]===null)continue;const a=has(x[k])?srcOf(x,k):'console',b=dr.src[k];if(a!==b)o.push([M[k][0]+' source',srcLabel(a),srcLabel(b)])}
+ return o}
+function editPanel(){if(!editing)return '';const x=S.readings.find(r=>r.ts===editing.ts);if(!x){editing=null;return ''}
+ const head='<section class="panel" id="editpanel"><h2>Correct a reading</h2><p><strong>'+esc(when(x.ts))+'</strong> (the time cannot be changed)</p>';
+ if(editing.draft){const rows=editDiff(x,editing.draft);
+  return head+'<div class="scroll"><table><tr><th></th><th>Now</th><th>After correction</th></tr>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td><strong>'+esc(r[2])+'</strong></td></tr>').join('')+'</table></div><p class="muted">Saving rewrites this reading and adds a "corrected" mark with today\'s date. The earlier values stay in the data repository\'s history.</p><div class="row"><button type="button" id="edit-save" class="primary">Save correction</button><button type="button" id="edit-back">Back</button></div></section>'}
+ return head+'<form id="edit">'+EF.map(([k,l,a,b,st])=>field('e'+k,l,'type="number" inputmode="decimal" min="'+a+'" max="'+b+'" step="'+st+'" '+(k==='t'?'required ':'')+'value="'+(has(x[k])?x[k]:'')+'"')+(k==='w'||k==='g'||k==='r'?srcSelect('es'+k,srcOf(x,k)):'')).join('')+
+  '<label for="esky">Forecast picture on console<select id="esky"><option value="">None</option>'+Object.entries(SKY).map(([k,v])=>'<option value="'+k+'"'+(x.sky===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="row"><button class="primary">Review correction</button><button type="button" id="edit-cancel">Cancel</button></div></form><p class="muted">Clear a box to remove that value. Nothing is saved until you press Save correction on the next step.</p></section>'}
+function reviewEdit(){const x=S.readings.find(r=>r.ts===editing.ts);if(!x)return;const vals={},src={};
+ for(const[k,l,a,b]of EF){const v=$('e'+k).value;if(v===''){if(k==='t'){say('Temperature is required.');return}vals[k]=null;continue}
+  const n=Number(v);if(!Number.isFinite(n)||n<a||n>b){say(l+' must be between '+a+' and '+b+'.');return}vals[k]=n}
+ for(const k of ['w','g','r'])src[k]=$('es'+k).value;
+ const dr={vals,src,sky:$('esky').value};
+ if(!editDiff(x,dr).length){say('Nothing was changed.');return}
+ editing.draft=dr;keep();const e=$('editpanel');if(e)e.scrollIntoView({block:'start'})}
+function saveEdit(){const ts=editing.ts,dr=editing.draft,when_=new Date(ts).toISOString();
+ save(raw=>{const r=raw.readings.find(y=>y.ts===ts);if(!r)throw 'gone';
+  const sr={...(r.sources||{})};if(r.src){for(const k of ['w','g','r'])if(has(r[k]))sr[k]='apple';delete r.src}
+  for(const k of Object.keys(dr.vals)){if(dr.vals[k]===null)delete r[k];else r[k]=dr.vals[k]}
+  if(dr.sky)r.sky=dr.sky;else delete r.sky;
+  for(const k of ['w','g','r']){if(dr.vals[k]!==null&&dr.src[k]!=='console')sr[k]=dr.src[k];else delete sr[k]}
+  if(Object.keys(sr).length)r.sources=sr;else delete r.sources;
+  r.corrected=Date.now();return raw},null,'Correct reading '+when_+' (owner edit; earlier values are in Git history)',()=>{editing=null;return 'Correction saved. Visitors will see it in a few minutes.'})}
 function owner(){const c=S.cfg,n=(id,l,min,max,step,extra)=>field(id,l,'type="number" inputmode="decimal" min="'+min+'" max="'+max+'" step="'+step+'" '+(extra||''));
- return '<section class="panel"><h2>Add a reading</h2><form id="add">'+n('t','Temperature (°F)',-60,130,'0.1','required')+n('h','Humidity (%)',0,100,'1')+n('p','Pressure (inHg)',25,32,'0.01')+n('w','Wind (mph)',0,200,'0.1')+n('g','Gust (mph)',0,250,'0.1')+n('r','Rain today so far (in)',0,30,'0.01')+'<label for="sky">Forecast picture on console<select id="sky"><option value="">None</option>'+Object.entries(SKY).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label>'+field('at','Time (leave blank for now)','type="datetime-local"')+'<button class="primary">Save reading</button></form><p class="muted">Only temperature is required. Saved readings are visible to everyone who can open this page.</p></section>'+
+ return editPanel()+'<section class="panel"><h2>Add a reading</h2><form id="add">'+n('t','Temperature (°F)',-60,130,'0.1','required')+n('h','Humidity (%)',0,100,'1')+n('p','Pressure (inHg)',25,32,'0.01')+n('w','Wind (mph)',0,200,'0.1')+n('g','Gust (mph)',0,250,'0.1')+n('r','Rain today so far (in)',0,30,'0.01')+'<label for="sky">Forecast picture on console<select id="sky"><option value="">None</option>'+Object.entries(SKY).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label>'+field('at','Time (leave blank for now)','type="datetime-local"')+'<button class="primary">Save reading</button></form><p class="muted">Only temperature is required. Saved readings are visible to everyone who can open this page.</p></section>'+
  '<details class="panel"><summary>Station settings</summary><form id="cfg">'+field('name','Station name','value="'+esc(c.name)+'" maxlength="60" required')+field('town','Town shown to visitors','value="'+esc(c.town)+'" maxlength="60"')+field('zip','ZIP code for forecast link','value="'+esc(c.zip)+'" pattern="[0-9]{5}" inputmode="numeric"')+field('equip','Equipment','value="'+esc(c.equip||'')+'" maxlength="160"')+field('place','Sensor placement (no street address)','value="'+esc(c.place||'')+'" maxlength="160"')+field('calib','Calibration notes','value="'+esc(c.calib||'')+'" maxlength="160"')+n('elev','Elevation (feet above sea level)',0,3000,'1','required value="'+(c.elev||650)+'"')+n('frost','Frost alert at (°F)',20,50,'1','required value="'+c.frost+'"')+n('wind','Wind alert at (mph)',1,100,'1','required value="'+c.wind+'"')+n('gust','Gust alert at (mph)',1,150,'1','required value="'+c.gust+'"')+n('rain','Rain alert at (in)','0.1',10,'0.1','required value="'+c.rain+'"')+'<button class="primary">Save settings</button></form></details>'+
  (S.readings.length?'<div><button type="button" id="csv">Download all readings (CSV)</button></div>':'')}
 
@@ -381,12 +414,12 @@ const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')
 async function gh(opt={}){const r=await fetch(API,{cache:'no-store',...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token}});
  if(!r.ok)throw r.status;return r.json()}
 // always apply the change to the newest copy on GitHub, so nothing gets overwritten
-async function save(change,form){
+async function save(change,form,message,after){
  if(busy)return;busy=true;say('Saving…');
  try{const file=await gh(),next=change(JSON.parse(unb64(file.content)));
-  await gh({method:'PUT',body:JSON.stringify({message:'Update weather data',sha:file.sha,content:b64(JSON.stringify(next,null,1)+'\n')})});
-  S=clean(next);msg='Saved. Visitors will see it in a few minutes.';if(form)$(form).reset();keep();say(msg)}
- catch(e){say(e===401?'GitHub rejected the token. Sign out and paste a new one.':e===403||e===404?'The token cannot write to this repository. Check its repository and Contents permission.':e===409?'The data changed while saving. Try again.':'Not saved. Check your connection and try again.')}
+  await gh({method:'PUT',body:JSON.stringify({message:message||'Update weather data',sha:file.sha,content:b64(JSON.stringify(next,null,1)+'\n')})});
+  S=clean(next);msg=after?after():'Saved. Visitors will see it in a few minutes.';if(form)$(form).reset();keep();say(msg)}
+ catch(e){say(e===401?'GitHub rejected the token. Sign out and paste a new one.':e===403||e===404?'The token cannot write to this repository. Check its repository and Contents permission.':e===409?'The data changed while saving. Try again.':e==='gone'?'That reading is no longer in the data file. Nothing was changed.':'Not saved. Check your connection and try again.')}
  busy=false}
 // only accept a token GitHub itself accepts for this repository
 async function signIn(t){
@@ -413,16 +446,19 @@ document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;
   if(x.ts>Date.now()+6e5){say('That time is in the future. Correct it or leave it blank.');return}
   for(const k in M){const v=$(k).value;if(v!=='')x[k]=Number(v)}
   if($('sky').value)x.sky=$('sky').value;
-  save(d=>({cfg:d.cfg,readings:[...d.readings,x]}),'add')}
- if(id==='cfg'){const c={};for(const k of ['name','town','zip','equip','place','calib'])c[k]=$(k).value.trim();for(const k of ['frost','wind','gust','rain','elev'])c[k]=Number($(k).value);save(d=>({cfg:{...d.cfg,...c},readings:d.readings}))}
+  save(d=>({...d,cfg:d.cfg,readings:[...d.readings,x]}),'add')}
+ if(id==='edit'&&editing){reviewEdit()}
+ if(id==='cfg'){const c={};for(const k of ['name','town','zip','equip','place','calib'])c[k]=$(k).value.trim();for(const k of ['frost','wind','gust','rain','elev'])c[k]=Number($(k).value);save(d=>({...d,cfg:{...d.cfg,...c},readings:d.readings}))}
  if(id==='key'){signIn($('tok').value.trim())}});
 
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.m){metric=d.m;keep()}else if(d.d!==undefined){days=Number(d.d);keep()}
- else if(d.del){if(b.textContent==='Delete'){b.textContent='Confirm delete';return}save(s=>({cfg:s.cfg,readings:s.readings.filter(x=>x.ts!==Number(d.del))}))}
+ else if(d.edit){editing={ts:Number(d.edit),draft:null};render();const e=$('editpanel');if(e)e.scrollIntoView({block:'start'})}
+ else if(b.id==='edit-cancel'||b.id==='edit-back'){editing=b.id==='edit-back'&&editing?{ts:editing.ts,draft:null}:null;keep()}
+ else if(b.id==='edit-save'&&editing&&editing.draft)saveEdit()
  else if(b.id==='music'){if(music)stopMusic();else if(!startMusic())say('This browser cannot play the music.');keep()}
  else if(b.id==='out'){token='';canEdit=false;msg='';forget();load()}
- else if(b.id==='csv'){const rows=['time_utc,temp_f,humidity_pct,pressure_inhg,wind_mph,gust_mph,rain_in,forecast,sources',...sorted().map(x=>[new Date(x.ts).toISOString(),...Object.keys(M).map(k=>x[k]??''),x.sky??'',Object.entries(x.sources||{}).map(([k,v])=>k+':'+v).join(' ')].join(','))];
+ else if(b.id==='csv'){const rows=['time_utc,temp_f,humidity_pct,pressure_inhg,wind_mph,gust_mph,rain_in,forecast,sources,corrected_utc',...sorted().map(x=>[new Date(x.ts).toISOString(),...Object.keys(M).map(k=>x[k]??''),x.sky??'',Object.entries(x.sources||{}).map(([k,v])=>k+':'+v).join(' '),x.corrected?new Date(x.corrected).toISOString():''].join(','))];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='weather-readings.csv';a.click()}});
 
 // re-render without losing anything half-typed

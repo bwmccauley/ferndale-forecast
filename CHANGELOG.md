@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0-beta.11
+
+- Station owner: each recent reading has an Edit button. It opens "Correct a reading" with the time shown (not editable), the values, the forecast picture and the source of wind, gust and rain. "Review correction" shows the old and new values side by side, and nothing is saved until "Save correction".
+- A corrected reading gets a `corrected` date, shown as a small "corrected Dec 19" under its time in Recent readings and as a note on the current card. The earlier values stay in Git history.
+- The in-page Delete button is gone. Readings are deleted only in Git, with the reason in the commit message.
+- Fix: saving a reading or settings no longer drops the file's `schema` field.
+- CSV export has a `corrected_utc` column.
+
 ## 0.9.0-beta.10
 
 - The page is now three files: `index.html`, `style.css`, `app.js`.
