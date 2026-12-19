@@ -84,7 +84,7 @@ let token='';try{token=localStorage.getItem('ff-token')||''}catch(e){}
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
 let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
-const VERSION='0.9.0-beta.6';
+const VERSION='0.9.0-beta.7';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number'&&isFinite(v);
@@ -118,6 +118,9 @@ const SKY={sunny:'Sunny',partly:'Partly cloudy',cloudy:'Cloudy',rain:'Rain',snow
 // Display-only clean-up. Bad or out-of-range rows are left out of what visitors see; the file itself is never changed here.
 const DEFCFG={name:'Ferndale Forecast',town:'Ferndale',zip:'48220',frost:36,wind:25,gust:40,rain:1,lat:42.46,lon:-83.13};
 const RANGE={t:[-60,130],h:[0,100],p:[25,32],w:[0,200],g:[0,250],r:[0,30]};
+const srcName=v=>v==='apple'?'Apple Weather for Ferndale':/^nws:/.test(v)?'National Weather Service ('+v.slice(4)+')':'another source';
+const from=(x,k)=>x&&x.sources&&x.sources[k]?x.sources[k]:'';
+const srcList=(xs,ks)=>{const o=[];for(const x of xs)for(const k of ks){const v=from(x,k);if(v&&has(x[k])){const n=srcName(v);if(!o.includes(n))o.push(n)}}return o};
 function clean(d){const raw=d&&typeof d.cfg==='object'&&d.cfg?d.cfg:{},cfg={...DEFCFG,...raw};
  for(const k of ['frost','wind','gust','rain','lat','lon'])if(!has(Number(raw[k])))cfg[k]=DEFCFG[k];else cfg[k]=Number(raw[k]);
  if(raw.elev!==undefined)cfg.elev=has(Number(raw.elev))?Number(raw.elev):650;
@@ -128,7 +131,11 @@ function clean(d){const raw=d&&typeof d.cfg==='object'&&d.cfg?d.cfg:{},cfg={...D
   const y={ts:x.ts,t:x.t};
   for(const k of ['h','p','w','g','r'])if(has(x[k])&&x[k]>=RANGE[k][0]&&x[k]<=RANGE[k][1])y[k]=x[k];
   if(Object.prototype.hasOwnProperty.call(SKY,x.sky))y.sky=x.sky;
-  if(typeof x.src==='string'&&x.src)y.src=x.src;
+  // schema 2: sources lists only the fields that did not come from the console. schema 1: a single src flag covered wind, gust and rain.
+  const sr={};
+  if(x.sources&&typeof x.sources==='object'&&!Array.isArray(x.sources)){for(const k of ['t','h','p','w','g','r','sky'])if(typeof x.sources[k]==='string'&&x.sources[k]&&x.sources[k]!=='console'&&(k==='sky'?y.sky:has(y[k])))sr[k]=x.sources[k]}
+  else if(typeof x.src==='string'&&x.src){const nm=/apple/i.test(x.src)?'apple':'other';for(const k of ['w','g','r'])if(has(y[k]))sr[k]=nm}
+  if(Object.keys(sr).length)y.sources=sr;
   out.readings.push(y)}
  skipped=bad;if(bad)console.warn(bad+' reading(s) left out of the display: incomplete or out of range');return out}
 const sec=(n,fn)=>{try{return fn()}catch(e){console.error(n,e);return '<section><p class="muted">The '+n+' section could not be shown right now.</p></section>'}};
@@ -172,7 +179,7 @@ function current(rs){
  const rainTop=rs.filter(y=>day(y.ts)===day(x.ts)&&has(y.r)).reduce((a,y)=>!a||y.r>a.r?y:a,null);
  const arrow=(k,step)=>{const prev=rs.slice(0,-1).reverse().find(y=>has(y[k])&&x.ts-y.ts<=12*36e5);
   if(!has(x[k])||!prev)return '';const d=x[k]-prev[k];return '<span class="arrow">'+(d>step?'↑':d<-step?'↓':'→')+'</span>'};
- const cells=[['Feels like',f(feels(x),'t')],['Dew point',f(dew(x.t,x.h),'t')],['Station pressure',f(x.p,'p')],['Sea-level pressure',has(x.p)?f(slp(x.p,x.t),'p')+' est.':'–'],['Wind',f(x.w,'w')+(x.src?'*':'')],['Gust',f(x.g,'g')+(x.src?'*':'')],['Rain that day',rainTop?f(rainTop.r,'r')+(rainTop.src?'*':''):'–']].filter(c=>c[1]!=='–');
+ const cells=[['Feels like',f(feels(x),'t')],['Dew point',f(dew(x.t,x.h),'t')],['Station pressure',f(x.p,'p')],['Sea-level pressure',has(x.p)?f(slp(x.p,x.t),'p')+' est.':'–'],['Wind',f(x.w,'w')+(from(x,'w')?'*':'')],['Gust',f(x.g,'g')+(from(x,'g')?'*':'')],['Rain that day',rainTop?f(rainTop.r,'r')+(from(rainTop,'r')?'*':''):'–']].filter(c=>c[1]!=='–');
  const at=o=>new Date(x.ts).toLocaleString('en-US',{timeZone:TZ,...o});
  return '<section>'+(a.map(s=>'<div class="alert" role="alert">'+esc(s)+'</div>').join(''))+
  '<div class="console"><div class="c-grid"><div class="c-out"><h2>Outdoor</h2>'+(x.t<=S.cfg.frost?'<p class="ice">❄ ICE</p>':'')+
@@ -182,7 +189,7 @@ function current(rs){
  '<div class="c-low"><div>'+(has(x.p)?'<div class="digits">'+seg(x.p.toFixed(2),'small')+'<span>inHg</span>'+arrow('p',.02)+'</div>':'')+'</div>'+moonIcon(elong(Date.now()))+'</div>'+pressureBars(rs)+'</div></div>'+
  '<div class="c-time"><span>Updated '+ago(x.ts)+'</span> <strong>'+at({hour:'numeric',minute:'2-digit'})+'</strong> <strong>'+at({weekday:'short'}).toUpperCase()+' '+at({month:'numeric',day:'numeric',year:'numeric'})+'</strong></div></div>'+
  (old?'<p><strong>This reading is more than 6 hours old, so station alerts are off.</strong></p>':a.length?'':'<p class="muted">No station alerts.</p>')+
- (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(x.src||(rainTop&&rainTop.src)?'<p class="muted">* Not measured by this station'+(x.src?': from '+esc(x.src):'')+'.</p>':'')+'</section>'}
+ (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).length?'<p class="muted">* Not measured by this station: from '+esc(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).join(', '))+'.</p>':'')+'</section>'}
 
 const sentences=t=>String(t||'').split(/(?<=[.!?])\s+/);
 const HAZ=[['Thunderstorms',/thunder|lightning|t-?storm/i],['Severe weather',/severe|damaging|tornado|hail/i],['Freezing rain or ice',/freezing rain|sleet|freezing drizzle|ice accumulation|glaze/i],
@@ -301,7 +308,7 @@ function pressureBars(rs){const d=rs.filter(x=>has(x.p)).slice(-6);if(!d.length)
 
 function glance(rs){const d=rs.filter(x=>day(x.ts)===day(Date.now()));
  const top=(k,pick)=>{const v=d.map(x=>x[k]).filter(has);return v.length?pick(...v):null};
- const st=k=>d.some(x=>x.src&&has(x[k]))?'*':'',cells=[['High',f(top('t',Math.max),'t')],['Low',f(top('t',Math.min),'t')],['Peak wind',f(top('w',Math.max),'w')+(top('w',Math.max)!==null?st('w'):'')],['Peak gust',f(top('g',Math.max),'g')+(top('g',Math.max)!==null?st('g'):'')],['Rain',f(top('r',Math.max),'r')+(top('r',Math.max)!==null?st('r'):'')]].filter(c=>c[1]!=='–');
+ const st=k=>d.some(x=>from(x,k)&&has(x[k]))?'*':'',cells=[['High',f(top('t',Math.max),'t')],['Low',f(top('t',Math.min),'t')],['Peak wind',f(top('w',Math.max),'w')+(top('w',Math.max)!==null?st('w'):'')],['Peak gust',f(top('g',Math.max),'g')+(top('g',Math.max)!==null?st('g'):'')],['Rain',f(top('r',Math.max),'r')+(top('r',Math.max)!==null?st('r'):'')]].filter(c=>c[1]!=='–');
  return '<section><h2>Today at a glance</h2><div class="panel">'+(d.length?'<dl class="glance">'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl><p class="muted">From '+d.length+(d.length===1?' reading':' readings')+' today.'+(cells.some(c=>c[1].endsWith('*'))?' * Not measured by this station.':'')+'</p>':'<p class="muted">No readings yet today.</p>')+'</div></section>'}
 
 // Weather-only index: how favourable the next hours are for flying a small consumer drone, as a percentage. It does not count or detect drones.
@@ -394,12 +401,12 @@ function chart(rs){
 
 function records(rs){
  const best=(k,s)=>rs.filter(x=>has(x[k])).sort((a,b)=>s*(b[k]-a[k]))[0];
- const list=[['Highest temperature','t',1],['Lowest temperature','t',-1],['Strongest gust','g',1],['Most rain in a day','r',1]].map(([l,k,s])=>{const x=best(k,s);return x?'<tr><td>'+l+'</td><td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g'||k==='r')?'*':'')+'</td><td>'+when(x.ts)+'</td></tr>':''}).join('');
- return '<section><h2>Station records</h2><div class="scroll"><table>'+list+'</table></div>'+(rs.some(x=>x.src&&(has(x.w)||has(x.g)||has(x.r)))?'<p class="muted">* Not measured by this station.</p>':'')+'</section>'}
+ const list=[['Highest temperature','t',1],['Lowest temperature','t',-1],['Strongest gust','g',1],['Most rain in a day','r',1]].map(([l,k,s])=>{const x=best(k,s);return x?'<tr><td>'+l+'</td><td>'+f(x[k],k)+(from(x,k)?'*':'')+'</td><td>'+when(x.ts)+'</td></tr>':''}).join('');
+ return '<section><h2>Station records</h2><div class="scroll"><table>'+list+'</table></div>'+(srcList(rs,['w','g','r']).length?'<p class="muted">* Not measured by this station: from '+esc(srcList(rs,['w','g','r']).join(', '))+'.</p>':'')+'</section>'}
 
 function log(rs){
  return '<section><h2>Recent readings</h2><div class="scroll"><table><tr><th>Time</th>'+Object.values(M).map(m=>'<th>'+m[0]+'</th>').join('')+(canEdit?'<th></th>':'')+'</tr>'+
- rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(x.src&&(k==='w'||k==='g'||k==='r')&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div>'+(rs.some(x=>x.src)?'<p class="muted">* From another weather source, not this station.</p>':'')+'</section>'}
+ rs.slice(-20).reverse().map(x=>'<tr><td>'+when(x.ts)+'</td>'+Object.keys(M).map(k=>'<td>'+f(x[k],k)+(from(x,k)&&has(x[k])?'*':'')+'</td>').join('')+(canEdit?'<td><button type="button" data-del="'+x.ts+'">Delete</button></td>':'')+'</tr>').join('')+'</table></div>'+(srcList(rs.slice(-20),['t','h','p','w','g','r']).length?'<p class="muted">* Not from this station: '+esc(srcList(rs.slice(-20),['t','h','p','w','g','r']).join(', '))+'.</p>':'')+'</section>'}
 
 const field=(id,label,attrs)=>'<label for="'+id+'">'+label+'<input id="'+id+'" '+attrs+'></label>';
 function owner(){const c=S.cfg,n=(id,l,min,max,step,extra)=>field(id,l,'type="number" inputmode="decimal" min="'+min+'" max="'+max+'" step="'+step+'" '+(extra||''));
@@ -463,7 +470,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.del){if(b.textContent==='Delete'){b.textContent='Confirm delete';return}save(s=>({cfg:s.cfg,readings:s.readings.filter(x=>x.ts!==Number(d.del))}))}
  else if(b.id==='music'){if(music)stopMusic();else if(!startMusic())say('This browser cannot play the music.');keep()}
  else if(b.id==='out'){token='';canEdit=false;msg='';try{localStorage.removeItem('ff-token')}catch(e){}load()}
- else if(b.id==='csv'){const rows=['time_utc,temp_f,humidity_pct,pressure_inhg,wind_mph,gust_mph,rain_in,forecast,wind_source',...sorted().map(x=>[new Date(x.ts).toISOString(),...Object.keys(M).map(k=>x[k]??''),x.sky??'',x.src??''].join(','))];
+ else if(b.id==='csv'){const rows=['time_utc,temp_f,humidity_pct,pressure_inhg,wind_mph,gust_mph,rain_in,forecast,sources',...sorted().map(x=>[new Date(x.ts).toISOString(),...Object.keys(M).map(k=>x[k]??''),x.sky??'',Object.entries(x.sources||{}).map(([k,v])=>k+':'+v).join(' ')].join(','))];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='weather-readings.csv';a.click()}});
 
 // re-render without losing anything half-typed

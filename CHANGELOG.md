@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.7
+
+- Readings can now say where each value came from, field by field (`sources`, schema 2), instead of one flag for wind, gust and rain. The site reads both the old and the new format, marks only the sourced values with `*`, and names the source in the note. An unknown source shows as "another source".
+- Checked: the page renders identically from the old and the new data (every number and note).
+- CSV export: the last column is now `sources` (for example `w:apple g:apple r:apple`) instead of `wind_source`.
+
 ## 0.9.0-beta.6
 
 - Removed the temporary `raw.githubusercontent.com` backup route. Readings now come only from the data repository's Pages address, with the saved-copy fallback if it cannot be reached.
