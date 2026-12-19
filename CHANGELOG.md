@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.14
+
+- Barlow and Barlow Condensed are now hosted on the site (`fonts/`, Latin subset, same five weights as before, about 140 KB in all) with their SIL Open Font License. The page no longer contacts Google Fonts, and the content-security policy no longer allows it.
+- The footer credit now reads "Fonts: Barlow, SIL Open Font License."
+- `SECURITY.md` and the README are updated.
+
 ## 0.9.0-beta.13
 
 - Fix: the Forecast check compared each day's observed low with the wrong forecast low. The saved forecast stores the evening's overnight low under that evening's date, but it falls on the next morning. The check now uses the overnight low that ends on the day being checked. Example: Dec 17's observed low of 20°F was compared with a forecast low of 28°F and now with the correct 20°F.

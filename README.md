@@ -47,7 +47,7 @@ Every save is a Git commit, so all earlier versions of `data.json` are in the hi
 
 ## Credits
 
-Forecast and warnings: National Weather Service. Air quality: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), using Copernicus Atmosphere Monitoring Service information. Fonts: Barlow via Google Fonts.
+Forecast and warnings: National Weather Service. Air quality: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), using Copernicus Atmosphere Monitoring Service information. Fonts: Barlow, hosted on this site under the SIL Open Font License.
 
 See `CHANGELOG.md` for what changed in each version.
 

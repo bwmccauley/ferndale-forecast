@@ -12,7 +12,7 @@ A content-security policy in `index.html` limits the page to:
 - `air-quality-api.open-meteo.com` (air quality)
 - `api.github.com` (only used when the station owner is signed in)
 
-It also allows Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) until Barlow is hosted on the site. Scripts may only come from the site itself, and inline scripts are blocked. GitHub Pages cannot send security headers, so the policy is a `<meta>` tag. It cannot block framing of the page.
+The Barlow fonts are hosted on the site (`fonts/`, SIL Open Font License), so no font service is contacted. Scripts may only come from the site itself, and inline scripts are blocked. GitHub Pages cannot send security headers, so the policy is a `<meta>` tag. It cannot block framing of the page.
 
 ## The token
 

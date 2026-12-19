@@ -1,3 +1,9 @@
+/* Barlow and Barlow Condensed, SIL Open Font License 1.1 (see fonts/OFL.txt). Latin subset, hosted on this site. */
+@font-face{font-family:'Barlow';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/Barlow-400.woff) format('woff')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/Barlow-500.woff) format('woff')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/Barlow-600.woff) format('woff')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/BarlowCondensed-500.woff) format('woff')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/BarlowCondensed-600.woff) format('woff')}
 /* layout: one column; current conditions first, then alerts, forecast, history, log, owner tools */
 :root{--bad:#b3261e;--onbad:#fff;--bg:#eef2f4;--panel:#fff;--fg:#15262f;--muted:#566a75;--line:#cfdae0;--accent:#0d6585;--onaccent:#fff;--warn:#8a5300;--warnbg:#fff0d1;--body:'Barlow',system-ui,sans-serif;--num:'Barlow Condensed','Arial Narrow',sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e191f;--panel:#16252d;--fg:#e4eef2;--muted:#9bb0bb;--line:#2b404b;--accent:#6cc4e0;--onaccent:#08202a;--warn:#ffcc73;--warnbg:#3a2c10;--bad:#8f2a24;--onbad:#fff;color-scheme:dark}}
