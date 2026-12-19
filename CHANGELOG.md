@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0-beta.13
+
+- Fix: the Forecast check compared each day's observed low with the wrong forecast low. The saved forecast stores the evening's overnight low under that evening's date, but it falls on the next morning. The check now uses the overnight low that ends on the day being checked. Example: Dec 17's observed low of 20°F was compared with a forecast low of 28°F and now with the correct 20°F.
+- The check no longer shows "-0°" for a difference that rounds to zero, and its note explains the forecast low.
+
 ## 0.9.0-beta.12
 
 - Weekly backup (Sundays, and on demand): a dated JSON and CSV copy of the readings goes into `backups/`. The copy is read back and compared value for value, and the backup stops if the source has no readings. A first backup, `data-2026-12-19.json`, is included.

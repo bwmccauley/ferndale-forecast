@@ -6,7 +6,7 @@ const forget=()=>{for(const st of [sessionStorage,localStorage])try{st.removeIte
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
 let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
-const VERSION='0.9.0-beta.12';
+const VERSION='0.9.0-beta.13';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number'&&isFinite(v);
@@ -90,10 +90,12 @@ async function loadVerify(){try{const r=await fetch('forecasts.json?t='+Date.now
 function verify(rs){if(!fc||!Array.isArray(fc.runs))return '';
  const by={};rs.forEach(x=>{if(has(x.t))(by[day(x.ts)]=by[day(x.ts)]||[]).push(x.t)});
  const prev=k=>new Date(Date.parse(k+'T12:00:00Z')-864e5).toISOString().slice(0,10),rows=[];
- Object.keys(by).sort().reverse().forEach(k=>{const run=fc.runs.find(r=>r.made===prev(k)),d=run&&run.days.find(z=>z.date===k);
-  if(!d||!has(d.high)&&!has(d.low))return;const t=by[k],hi=Math.max(...t),lo=Math.min(...t),off=(a,b)=>has(a)?(b-a>0?'+':'')+(b-a).toFixed(0)+'°':'–';
+ Object.keys(by).sort().reverse().forEach(k=>{const run=fc.runs.find(r=>r.made===prev(k)),dd=run&&run.days.find(z=>z.date===k),
+   // the saved "low" for a date is that evening's night period, which ends the next morning; so the low that falls on day k is the one saved under the day before
+   pd=run&&run.days.find(z=>z.date===prev(k)),d={high:dd&&dd.high,low:pd&&pd.low};
+  if(!has(d.high)&&!has(d.low))return;const t=by[k],hi=Math.max(...t),lo=Math.min(...t),off=(a,b)=>{if(!has(a))return '–';const n=Math.round(b-a);return (n>0?'+':'')+n+'°'};
   rows.push('<tr><td>'+k.slice(5)+(k===day(Date.now())?' (so far)':'')+'</td><td>'+(has(d.high)?d.high+'°':'–')+' / '+(has(d.low)?d.low+'°':'–')+'</td><td>'+hi.toFixed(0)+'° / '+lo.toFixed(0)+'°</td><td>'+off(d.high,hi)+' / '+off(d.low,lo)+'</td></tr>')});
- return '<section><h2>Forecast check</h2><div class="panel">'+(rows.length?'<div class="scroll"><table><tr><th>Day</th><th>Forecast high / low</th><th>Your high / low</th><th>Difference</th></tr>'+rows.slice(0,7).join('')+'</table></div><p class="muted">Forecast from the National Weather Service the morning before. Your highs and lows come only from the readings entered, so the real extremes may be larger.</p>':'<p class="muted">The forecast is saved each morning. Once a day has both a saved forecast and your readings, the comparison shows up here.</p>')+'</div></section>'}
+ return '<section><h2>Forecast check</h2><div class="panel">'+(rows.length?'<div class="scroll"><table><tr><th>Day</th><th>Forecast high / low</th><th>Your high / low</th><th>Difference</th></tr>'+rows.slice(0,7).join('')+'</table></div><p class="muted">Forecast from the National Weather Service the morning before. The forecast low is the overnight low that ends that morning. Your highs and lows come only from the readings entered, so the real extremes may be larger.</p>':'<p class="muted">The forecast is saved each morning. Once a day has both a saved forecast and your readings, the comparison shows up here.</p>')+'</div></section>'}
 
 function current(rs){
  const x=rs[rs.length-1];
