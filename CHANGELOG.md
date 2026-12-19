@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-beta.6
+
+- Removed the temporary `raw.githubusercontent.com` backup route. Readings now come only from the data repository's Pages address, with the saved-copy fallback if it cannot be reached.
+
 ## 0.9.0-beta.5
 
 - The site reads readings from the data repository's GitHub Pages address (`bwmccauley.github.io/ferndale-forecast-data/data.json`). For this release only, `raw.githubusercontent.com` is a live backup route if Pages cannot be reached. It will be removed once Pages has been confirmed in use.

@@ -78,13 +78,13 @@ footer.site{max-width:46rem;margin:0 auto;padding:0 max(16px,env(safe-area-inset
 <div id="app"></div>
 <script id="js">
 (()=>{
-const REPO='bwmccauley/ferndale-forecast-data',API='https://api.github.com/repos/'+REPO+'/contents/data.json',PAGES='https://bwmccauley.github.io/ferndale-forecast-data/data.json',RAW='https://raw.githubusercontent.com/'+REPO+'/main/data.json';
+const REPO='bwmccauley/ferndale-forecast-data',API='https://api.github.com/repos/'+REPO+'/contents/data.json',PAGES='https://bwmccauley.github.io/ferndale-forecast-data/data.json';
 let S={cfg:{name:'Ferndale Forecast',town:'Ferndale',zip:'48220',frost:36,wind:25,gust:40,rain:1,lat:42.46,lon:-83.13},readings:[]},nws=null;
 let token='';try{token=localStorage.getItem('ff-token')||''}catch(e){}
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
 let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
-const VERSION='0.9.0-beta.5';
+const VERSION='0.9.0-beta.6';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number'&&isFinite(v);
@@ -442,8 +442,7 @@ function staleBanner(){return staleAt?'<p class="stamp" role="status"><strong>Sh
 async function load(){
  try{if(token)S=clean(JSON.parse(unb64((await gh()).content)));
   else{let j=null;
-   // Pages first. raw.githubusercontent.com is a live backup route for this release only; never the frozen copy in the site repo.
-   for(const u of [PAGES,RAW]){try{const r=await tmo(u+'?t='+Date.now());if(!r.ok)continue;j=await r.json();break}catch(e){}}
+   try{const r=await tmo(PAGES+'?t='+Date.now());if(r.ok)j=await r.json()}catch(e){}
    if(j){S=clean(j);staleAt=0;try{localStorage.setItem('ff-lastgood',JSON.stringify({at:Date.now(),data:j}))}catch(_){}}
    else{const g=lastGood();if(!g)throw 0;S=clean(g.data);staleAt=g.at}}if(token)staleAt=0;loadFailed=false;loaded=true;if(/^(Could not|Your saved token)/.test(msg))msg=''}
  catch(e){loadFailed=true;if(token&&e===401){token='';canEdit=false;try{localStorage.removeItem('ff-token')}catch(_){}}
