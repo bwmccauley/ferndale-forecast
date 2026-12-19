@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0-beta.10
+
+- The page is now three files: `index.html`, `style.css`, `app.js`.
+- Content-security policy: scripts only from the site, no inline scripts, and connections only to the site, bwmccauley.github.io, api.weather.gov, air-quality-api.open-meteo.com and api.github.com. Google Fonts stays allowed until Barlow is hosted on the site.
+- Station owner token: kept for the browser tab only. A new "Keep me signed in on this device" box keeps it across visits. A token already saved on a device stays as it was.
+- Added `SECURITY.md`.
+- Checked: the page text is identical before and after, no console or policy errors, CSV export still downloads, an injected inline script is blocked.
+
 ## 0.9.0-beta.9
 
 - Pressure bars use a fixed scale (28.5 to 30.5 inHg) instead of stretching to the last six readings, so small changes are no longer exaggerated. The value still prints above each bar.

@@ -54,3 +54,7 @@ See `CHANGELOG.md` for what changed in each version.
 ## Where the readings live (since 0.9.0-beta.1)
 
 Readings and settings are in the separate repository [ferndale-forecast-data](https://github.com/bwmccauley/ferndale-forecast-data). Visitors' browsers read them from its GitHub Pages address, https://bwmccauley.github.io/ferndale-forecast-data/data.json (since 0.9.0-beta.5). If it cannot be reached, the site shows the last good copy saved in that browser, labelled with its date, or a plain error. The old copy of the data that used to sit in this repository is kept in `backups/` and is never shown as live.
+
+## Files and releases
+
+The page is `index.html` (structure and security policy), `style.css` and `app.js`. When changing `style.css` or `app.js`, change the `?v=` number on their links in `index.html` and `VERSION` in `app.js` to the same version, so browsers do not use old copies. See `SECURITY.md` for what the page may connect to and how the token is handled.
