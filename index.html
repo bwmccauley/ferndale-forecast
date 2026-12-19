@@ -84,7 +84,7 @@ let token='';try{token=localStorage.getItem('ff-token')||''}catch(e){}
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
 let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
-const VERSION='0.9.0-beta.7';
+const VERSION='0.9.0-beta.8';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number'&&isFinite(v);
@@ -189,7 +189,7 @@ function current(rs){
  '<div class="c-low"><div>'+(has(x.p)?'<div class="digits">'+seg(x.p.toFixed(2),'small')+'<span>inHg</span>'+arrow('p',.02)+'</div>':'')+'</div>'+moonIcon(elong(Date.now()))+'</div>'+pressureBars(rs)+'</div></div>'+
  '<div class="c-time"><span>Updated '+ago(x.ts)+'</span> <strong>'+at({hour:'numeric',minute:'2-digit'})+'</strong> <strong>'+at({weekday:'short'}).toUpperCase()+' '+at({month:'numeric',day:'numeric',year:'numeric'})+'</strong></div></div>'+
  (old?'<p><strong>This reading is more than 6 hours old, so station alerts are off.</strong></p>':a.length?'':'<p class="muted">No station alerts.</p>')+
- (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).length?'<p class="muted">* Not measured by this station: from '+esc(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).join(', '))+'.</p>':'')+'</section>'}
+ (cells.length?'<dl>'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl>':'')+(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).length?'<p class="muted">* Not measured by this station: from '+esc(srcList([x].concat(rainTop?[rainTop]:[]),['w','g','r']).join(', '))+'.</p>':'')+liveWind()+'</section>'}
 
 const sentences=t=>String(t||'').split(/(?<=[.!?])\s+/);
 const HAZ=[['Thunderstorms',/thunder|lightning|t-?storm/i],['Severe weather',/severe|damaging|tornado|hail/i],['Freezing rain or ice',/freezing rain|sleet|freezing drizzle|ice accumulation|glaze/i],
@@ -271,9 +271,35 @@ async function loadForecast(){nws=nws||nwsBase();const at=pointKey();
  try{let u=fcKey===at?fcUrl:'';
   if(!u){const j=await getJ('https://api.weather.gov/points/'+at);u=j.properties.forecast;if(typeof u!=='string')throw 0;fcUrl=u;fcKey=at}
   const f=await getJ(u),ps=f.properties.periods;if(!Array.isArray(ps)||!ps.length)throw 0;
-  nws.periods=ps.slice(0,6).map(x=>({name:x.name,temperature:x.temperature,temperatureUnit:x.temperatureUnit,shortForecast:x.shortForecast,detailedForecast:x.detailedForecast,windSpeed:x.windSpeed}));nws.periodsOK=true}
+  nws.periods=ps.slice(0,6).map(x=>({name:x.name,temperature:x.temperature,temperatureUnit:x.temperatureUnit,shortForecast:x.shortForecast,detailedForecast:x.detailedForecast,windSpeed:x.windSpeed,pop:x.probabilityOfPrecipitation&&Number.isFinite(x.probabilityOfPrecipitation.value)?x.probabilityOfPrecipitation.value:null}));nws.periodsOK=true}
  catch(e){nws.periodsOK=false;fcKey=''}
  nws.periodsTry=true;nws.periodsAt=Date.now();keep()}
+
+// Live wind from the nearest National Weather Service station. Looked up in the visitor's browser, never saved to the readings.
+const WIND_MAX=90*6e4;let wnd=null,stKey='',stList=[];
+const mph=v=>{if(!v||!Number.isFinite(v.value))return null;const u=String(v.unitCode||'');return u.includes('km_h')?v.value*.621371:u.includes('m_s')?v.value*2.23694:u.includes('mi_h')?v.value:null};
+const compass=d=>Number.isFinite(d)?['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(((d%360)+360)%360/22.5)%16]:'';
+async function loadWind(){const at=pointKey();
+ try{if(stKey!==at){const p=await getJ('https://api.weather.gov/points/'+at),u=p.properties.observationStations;if(typeof u!=='string')throw 0;
+   const l=await getJ(u);stList=(l.features||[]).slice(0,4).map(f=>({id:String(f.properties.stationIdentifier||''),name:String(f.properties.name||'')})).filter(x=>/^[A-Z0-9]{3,5}$/.test(x.id));if(!stList.length)throw 0;stKey=at}
+  let skipped=0;
+  for(const st of stList){
+   try{const o=await getJ('https://api.weather.gov/stations/'+st.id+'/observations/latest'),q=o.properties,t=Date.parse(q.timestamp),sp=mph(q.windSpeed);
+    if(!(Date.now()-t<=WIND_MAX&&t<=Date.now()+3e5)||sp===null){skipped++;continue}
+    const dv=q.windDirection&&Number.isFinite(q.windDirection.value)?q.windDirection.value:null;
+    wnd={ok:true,id:st.id,name:st.name,ts:t,w:sp,g:mph(q.windGust),dir:dv,skipped};keep();return}
+   catch(e){skipped++}}
+  if(!wnd||!wnd.ok||Date.now()-wnd.ts>WIND_MAX)wnd={ok:false}}
+ catch(e){if(!wnd||!wnd.ok||Date.now()-wnd.ts>WIND_MAX)wnd={ok:false,err:true}}
+ keep()}
+function liveWind(){
+ if(!wnd)return '<p class="muted">Looking up live wind…</p>';
+ const pop=nws&&nws.periods&&nws.periods[0]&&Number.isFinite(nws.periods[0].pop)?nws.periods[0].pop:null,
+  rain='<p class="muted">Rain: not measured here.'+(pop===null?'':' Chance of precipitation '+Math.round(pop)+'% (National Weather Service forecast).')+'</p>';
+ if(!wnd.ok||Date.now()-wnd.ts>WIND_MAX)return '<p class="muted">Live wind: no recent observation from nearby National Weather Service stations.</p>'+rain;
+ const d=compass(wnd.dir),w=Math.round(wnd.w);
+ return '<p><strong>Live wind:</strong> '+(w===0?'calm':w+' mph'+(d?' from the '+d:''))+(wnd.g===null?', no gust reported':', gusts '+Math.round(wnd.g)+' mph')+'</p>'+
+  '<p class="muted">From the National Weather Service station '+esc(wnd.name||wnd.id)+' ('+esc(wnd.id)+'), observed '+ago(wnd.ts)+(wnd.skipped?'. Closer stations had no recent wind':'')+'. Not measured at this station and not saved to the readings.</p>'+rain}
 
 // Moon: elongation from the sun, main terms of Meeus, Astronomical Algorithms ch. 48
 function elong(ts){const T=(ts/864e5+2440587.5-2451545)/36525,R=Math.PI/180;
@@ -478,14 +504,15 @@ function keep(){const v=[...document.querySelectorAll('input,select')].map(i=>[i
  render();v.forEach(([i,val])=>{if($(i))$(i).value=val});document.querySelectorAll('details').forEach(d=>d.open=open.includes(d.querySelector('summary').textContent))}
 const startKey=pointKey();
 render();
-loadAlerts();loadForecast();loadAir();
-load().then(()=>{loadVerify();if(pointKey()!==startKey){loadAlerts();loadForecast();loadAir()}});
+loadAlerts();loadForecast();loadAir();loadWind();
+load().then(()=>{loadVerify();if(pointKey()!==startKey){loadAlerts();loadForecast();loadAir();loadWind()}});
 setInterval(()=>{if(!document.activeElement?.matches('input,select'))keep()},6e4);
 setInterval(()=>{if(!token&&!document.activeElement?.matches('input,select'))load()},3e5);
 setInterval(()=>{if(!document.hidden)loadAlerts()},ALERT_EVERY);
 setInterval(()=>{if(!document.hidden){loadForecast();loadAir()}},18e5);
+setInterval(()=>{if(!document.hidden)loadWind()},6e5);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;
- if(!nws||Date.now()-nws.alertsAt>12e4)loadAlerts();if(!nws||Date.now()-nws.periodsAt>18e5)loadForecast();if(!airAt||Date.now()-airAt>18e5)loadAir()});
+ if(!nws||Date.now()-nws.alertsAt>12e4)loadAlerts();if(!nws||Date.now()-nws.periodsAt>18e5)loadForecast();if(!airAt||Date.now()-airAt>18e5)loadAir();if(!wnd||!wnd.ok||Date.now()-wnd.ts>6e5)loadWind()});
 window.addEventListener('pageshow',e=>{if(e.persisted){loadAlerts();loadForecast();loadAir()}});
 })();
 </script>

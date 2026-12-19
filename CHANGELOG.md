@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.8
+
+- Live wind and gusts from the nearest National Weather Service station, looked up in the visitor's browser every 10 minutes. The card names the station and the age of the observation. If the nearest station has no wind newer than 90 minutes, the next of the four closest is used and the card says so. With none, it says there is no recent observation. A missing gust says "no gust reported", never 0.
+- Wind direction is shown in this live line only. Nothing from the live lookup is saved to the readings.
+- Rain: "not measured here", with the forecast chance of precipitation.
+
 ## 0.9.0-beta.7
 
 - Readings can now say where each value came from, field by field (`sources`, schema 2), instead of one flag for wind, gust and rain. The site reads both the old and the new format, marks only the sourced values with `*`, and names the source in the note. An unknown source shows as "another source".
