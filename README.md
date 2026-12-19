@@ -58,3 +58,9 @@ Readings and settings are in the separate repository [ferndale-forecast-data](ht
 ## Files and releases
 
 The page is `index.html` (structure and security policy), `style.css` and `app.js`. When changing `style.css` or `app.js`, change the `?v=` number on their links in `index.html` and `VERSION` in `app.js` to the same version, so browsers do not use old copies. See `SECURITY.md` for what the page may connect to and how the token is handled.
+
+## Backups and checks
+
+- **Weekly backup:** `.github/workflows/backup.yml` saves `backups/data-<date>.json` and `backups/readings-<date>.csv`, proves the copy restores, and updates `backup.json` (shown in the footer). All backups are kept. Run it any time from the Actions tab ("Run workflow"). To restore, copy a backup JSON over `data.json` in the data repository and let its check run.
+- **Keep a copy outside GitHub:** now and then use "Download all readings (CSV)" in the Station owner box and keep the file somewhere of your own.
+- **Daily checks:** `.github/workflows/monitor.yml` opens an issue labelled `monitor` if there is no reading for 3 days or the live site, its files or its data fail to load, and closes it when things recover. Run `python3 tools/monitor.py site` or `staleness` by hand to see the same result.

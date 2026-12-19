@@ -1,0 +1,29 @@
+name: Weekly backup
+# Saves a dated copy of the readings (JSON and CSV) into backups/ and shows the date in the site footer.
+on:
+  schedule:
+    - cron: '23 10 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: bwmccauley/ferndale-forecast-data
+          path: data-repo
+      - name: Check the readings first
+        run: cd data-repo && python3 tools/check_data.py
+      - name: Back up and prove the copy restores
+        run: python3 tools/backup.py data-repo/data.json backups
+      - name: Save
+        run: |
+          git config user.name "backup-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add backups backup.json
+          git diff --cached --quiet || git commit -m "Weekly backup of the readings"
+          git pull --rebase -q origin main
+          git push

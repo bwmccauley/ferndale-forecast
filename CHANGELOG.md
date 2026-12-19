@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.12
+
+- Weekly backup (Sundays, and on demand): a dated JSON and CSV copy of the readings goes into `backups/`. The copy is read back and compared value for value, and the backup stops if the source has no readings. A first backup, `data-2026-12-19.json`, is included.
+- Daily checks, with an issue opened when something is wrong and closed when it recovers: no reading in 3 days, and the live site, its files, the readings and `forecasts.json` must load.
+- Footer shows "Last backup" with the date, read from `backup.json`. It is left out if that file is missing.
+- `tools/backup.py` and `tools/monitor.py` hold the logic, so both can be run by hand.
+
 ## 0.9.0-beta.11
 
 - Station owner: each recent reading has an Edit button. It opens "Correct a reading" with the time shown (not editable), the values, the forecast picture and the source of wind, gust and rain. "Review correction" shows the old and new values side by side, and nothing is saved until "Save correction".

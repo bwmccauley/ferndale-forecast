@@ -1,0 +1,46 @@
+name: Daily checks
+# Opens an issue when the site or the readings look wrong, and closes it when they recover.
+on:
+  schedule:
+    - cron: '7 13 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  readings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No new reading for 3 days?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="Monitor: no new reading in 3 days"
+          gh label create monitor --color B60205 --description "Automatic daily check" 2>/dev/null || true
+          if python3 tools/monitor.py staleness | tee out.txt; then
+            for n in $(gh issue list --label monitor --state open --search "$TITLE in:title" --json number --jq '.[].number'); do gh issue close "$n" --comment "Readings are current again."; done
+          else
+            if [ -z "$(gh issue list --label monitor --state open --search "$TITLE in:title" --json number --jq '.[].number')" ]; then
+              gh issue create --label monitor --title "$TITLE" --body "$(cat out.txt)"
+            fi
+            exit 1
+          fi
+  live-site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Does the live site load?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="Monitor: live site check failed"
+          gh label create monitor --color B60205 --description "Automatic daily check" 2>/dev/null || true
+          if python3 tools/monitor.py site | tee out.txt; then
+            for n in $(gh issue list --label monitor --state open --search "$TITLE in:title" --json number --jq '.[].number'); do gh issue close "$n" --comment "The live site loads again."; done
+          else
+            if [ -z "$(gh issue list --label monitor --state open --search "$TITLE in:title" --json number --jq '.[].number')" ]; then
+              gh issue create --label monitor --title "$TITLE" --body "$(cat out.txt)"
+            fi
+            exit 1
+          fi
