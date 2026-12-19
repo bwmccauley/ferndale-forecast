@@ -22,16 +22,16 @@ Indoor readings are never stored or shown.
 ## Files
 
 - `index.html` the whole site (HTML, CSS, JavaScript)
-- `data.json` settings and every reading. This is the record to protect.
+- The readings and settings are not in this repository any more: they live in [ferndale-forecast-data](https://github.com/bwmccauley/ferndale-forecast-data) (`data.json`). That is the record to protect.
 - `forecasts.json` forecasts saved each morning by `.github/workflows/forecast.yml`, used by the Forecast check section
-- `tools/check_data.py` checks `data.json` and runs on every push (`.github/workflows/validate-data.yml`)
-- `backups/` dated copies of the data (`.json` and `.csv`) taken before major changes
+- `tools/check_data.py` checks `forecasts.json` here and runs on every push (`.github/workflows/validate-data.yml`); the data repository has its own copy that checks the readings
+- `backups/` dated copies of the data (`.json` and `.csv`) taken before major changes, including the frozen copy from before the move
 
 ## Adding a reading
 
-Owner only. Open the site, expand **Station owner** at the bottom, paste a GitHub access token, then use **Add a reading**. Saving writes to `data.json` through the GitHub API. Visitors see it within a few minutes.
+Owner only. Open the site, expand **Station owner** at the bottom, paste a GitHub access token, then use **Add a reading**. Saving writes to `data.json` in the data repository through the GitHub API. Visitors see it within a few minutes.
 
-**Token safety.** Use a fine-grained token limited to this one repository, with **Contents: Read and write** and an expiry date. The token can currently change any file in this repo, including the site code, so never paste it anywhere else and revoke it at github.com/settings/personal-access-tokens if a device is lost. (Planned for v0.9: readings move to a separate data repository so a token can only touch data.)
+**Token safety.** Use a fine-grained token limited to this one repository, with **Contents: Read and write** and an expiry date. The token is limited to the data repository, so it cannot change the site code. Never paste it anywhere else and revoke it at github.com/settings/personal-access-tokens if a device is lost. (Planned for v0.9: readings move to a separate data repository so a token can only touch data.)
 
 ## Rules for the data
 
@@ -53,4 +53,4 @@ See `CHANGELOG.md` for what changed in each version.
 
 ## Where the readings live (since 0.9.0-beta.1)
 
-Readings and settings are in the separate repository [ferndale-forecast-data](https://github.com/bwmccauley/ferndale-forecast-data). Add readings there, using the Station owner box on the site. The `data.json` in this repository is a frozen copy kept as a fallback and for history.
+Readings and settings are in the separate repository [ferndale-forecast-data](https://github.com/bwmccauley/ferndale-forecast-data). Visitors' browsers read them from its GitHub Pages address, https://bwmccauley.github.io/ferndale-forecast-data/data.json (since 0.9.0-beta.5). If it cannot be reached, the site shows the last good copy saved in that browser, labelled with its date, or a plain error. The old copy of the data that used to sit in this repository is kept in `backups/` and is never shown as live.

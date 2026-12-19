@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0-beta.5
+
+- The site reads readings from the data repository's GitHub Pages address (`bwmccauley.github.io/ferndale-forecast-data/data.json`). For this release only, `raw.githubusercontent.com` is a live backup route if Pages cannot be reached. It will be removed once Pages has been confirmed in use.
+- If no source can be reached, the site shows the last good copy saved in that browser, with its date, or a plain "Readings unavailable" message. It never shows the old frozen copy.
+- The frozen `data.json` moved to `backups/data-2026-12-17-frozen-before-pages.json`.
+- The daily forecast Action now reads the station settings from the data repository.
+- `tools/check_data.py` here now checks `forecasts.json` and treats `data.json` as optional.
+
 ## 0.9.0-beta.4
 
 - The site now has its own address, https://ferndaleforecast.com/, with HTTPS. The old github.io address redirects to it. Readings stay on their own `github.io` address (the data repo's Pages site), which is one of the five allowed connections in the planned content-security policy.

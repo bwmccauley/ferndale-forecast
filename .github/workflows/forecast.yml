@@ -10,11 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Get settings from the data repository
+        uses: actions/checkout@v4
+        with:
+          repository: bwmccauley/ferndale-forecast-data
+          path: data-repo
       - name: Fetch National Weather Service forecast
         run: |
           python3 - <<'PY'
           import json, urllib.request, datetime, zoneinfo
-          cfg = json.load(open('data.json'))['cfg']
+          cfg = json.load(open('data-repo/data.json'))['cfg']
           get = lambda u: json.load(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'ferndale-forecast (github.com/bwmccauley/ferndale-forecast)'}), timeout=30))
           pt = get('https://api.weather.gov/points/%s,%s' % (cfg['lat'], cfg['lon']))
           periods = get(pt['properties']['forecast'])['properties']['periods']

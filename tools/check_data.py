@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks data.json (and forecasts.json) before they go live. Exit code 1 means a problem was found.
+"""Checks data.json (if present) and forecasts.json before they go live. The readings now live in the data repo. Exit code 1 means a problem was found.
 Run locally:  python3 tools/check_data.py
 Also runs on every push through .github/workflows/validate-data.yml"""
 import json, sys, time
@@ -13,10 +13,14 @@ def bad(msg): problems.append(msg)
 def warn(msg): warnings.append(msg)
 def num(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float('inf')
 
-try:
-    data = json.load(open('data.json'))
-except Exception as e:
-    print('data.json is not valid JSON:', e); sys.exit(1)
+import os
+if os.path.exists('data.json'):
+    try:
+        data = json.load(open('data.json'))
+    except Exception as e:
+        print('data.json is not valid JSON:', e); sys.exit(1)
+else:
+    data = {'cfg': {}, 'readings': []}
 
 cfg, readings = data.get('cfg'), data.get('readings')
 if not isinstance(cfg, dict): bad('"cfg" is missing or not an object')

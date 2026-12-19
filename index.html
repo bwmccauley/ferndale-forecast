@@ -78,13 +78,13 @@ footer.site{max-width:46rem;margin:0 auto;padding:0 max(16px,env(safe-area-inset
 <div id="app"></div>
 <script id="js">
 (()=>{
-const REPO='bwmccauley/ferndale-forecast-data',API='https://api.github.com/repos/'+REPO+'/contents/data.json',RAW='https://raw.githubusercontent.com/'+REPO+'/main/data.json';
+const REPO='bwmccauley/ferndale-forecast-data',API='https://api.github.com/repos/'+REPO+'/contents/data.json',PAGES='https://bwmccauley.github.io/ferndale-forecast-data/data.json',RAW='https://raw.githubusercontent.com/'+REPO+'/main/data.json';
 let S={cfg:{name:'Ferndale Forecast',town:'Ferndale',zip:'48220',frost:36,wind:25,gust:40,rain:1,lat:42.46,lon:-83.13},readings:[]},nws=null;
 let token='';try{token=localStorage.getItem('ff-token')||''}catch(e){}
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
-let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0;
-const VERSION='0.9.0-beta.4';
+let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
+const VERSION='0.9.0-beta.5';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number'&&isFinite(v);
@@ -412,7 +412,7 @@ function signin(){return '<details class="panel" id="signin"><summary>Station ow
 function footer(){return '<footer class="site"><p><strong>Beta.</strong> Not an official weather source. For safety decisions use <a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a> and your local emergency alerts. Station readings are entered by hand and can be hours old.</p><p class="muted">Forecast and warnings: National Weather Service. Air quality: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), using Copernicus Atmosphere Monitoring Service information. Fonts: Barlow via Google Fonts. Version '+VERSION+' · <a href="https://github.com/'+REPO+'" target="_blank" rel="noopener">Source and data</a></p></footer>'}
 function render(){
  const rs=sorted();
- $('app').innerHTML='<main><header><div class="rainbow" aria-hidden="true"><svg viewBox="0 0 300 150" aria-hidden="true" focusable="false"><defs><radialGradient id="rbfade" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="rbmask"><rect width="300" height="150" fill="url(#rbfade)"/></mask><filter id="rbblur"><feGaussianBlur stdDeviation="1.1"/></filter></defs><g mask="url(#rbmask)"><g fill="none" stroke-width="6.5" filter="url(#rbblur)"><path d="M10 150A140 140 0 0 1 290 150" stroke="#e9a3a3"/><path d="M16 150A133 133 0 0 1 283 150" stroke="#efc79b"/><path d="M23 150A127 127 0 0 1 277 150" stroke="#efe5a4"/><path d="M29 150A120 120 0 0 1 270 150" stroke="#b6dcb2"/><path d="M36 150A114 114 0 0 1 264 150" stroke="#a5d4e4"/><path d="M42 150A107 107 0 0 1 257 150" stroke="#aab0e7"/><path d="M49 150A101 101 0 0 1 251 150" stroke="#d0a8dd"/></g></g></svg></div><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+sec('Hazards',hazardStrip)+sec('Current conditions',()=>current(rs))+(canEdit&&skipped?'<p class="muted">'+skipped+' saved reading'+(skipped===1?' was':'s were')+' left out of the display because '+(skipped===1?'it is':'they are')+' incomplete or out of range. Check data.json.</p>':'')+(rs.length?sec('Today at a glance',()=>glance(rs)):'')+sec('Forecast',forecast)+sec('Drone weather',()=>droneConds(rs))+sec('Air quality',airSection)+sec('Forecast check',()=>verify(rs))+sec('Sunrise and sunset',sunPanel)+sec('Moon',moon)+(canEdit?sec('Owner tools',owner):'')+(rs.length?sec('History',()=>chart(rs))+sec('Station records',()=>records(rs))+sec('Recent readings',()=>log(rs)):'')+sec('About this station',stationInfo)+sec('Station owner',signin)+'</main>'+footer();
+ $('app').innerHTML='<main><header><div class="rainbow" aria-hidden="true"><svg viewBox="0 0 300 150" aria-hidden="true" focusable="false"><defs><radialGradient id="rbfade" cx="50%" cy="100%" r="100%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="rbmask"><rect width="300" height="150" fill="url(#rbfade)"/></mask><filter id="rbblur"><feGaussianBlur stdDeviation="1.1"/></filter></defs><g mask="url(#rbmask)"><g fill="none" stroke-width="6.5" filter="url(#rbblur)"><path d="M10 150A140 140 0 0 1 290 150" stroke="#e9a3a3"/><path d="M16 150A133 133 0 0 1 283 150" stroke="#efc79b"/><path d="M23 150A127 127 0 0 1 277 150" stroke="#efe5a4"/><path d="M29 150A120 120 0 0 1 270 150" stroke="#b6dcb2"/><path d="M36 150A114 114 0 0 1 264 150" stroke="#a5d4e4"/><path d="M42 150A107 107 0 0 1 257 150" stroke="#aab0e7"/><path d="M49 150A101 101 0 0 1 251 150" stroke="#d0a8dd"/></g></g></svg></div><h1>'+esc(S.cfg.name)+'</h1>'+(S.cfg.town?'<p class="muted">'+esc(S.cfg.town)+'</p>':'')+'<button type="button" id="music" aria-pressed="'+!!music+'">'+(music?'♫ Music on':'♫ Play ambient music')+'</button></header><p id="msg" role="status">'+esc(msg)+'</p>'+sec('Hazards',hazardStrip)+staleBanner()+sec('Current conditions',()=>current(rs))+(canEdit&&skipped?'<p class="muted">'+skipped+' saved reading'+(skipped===1?' was':'s were')+' left out of the display because '+(skipped===1?'it is':'they are')+' incomplete or out of range. Check data.json.</p>':'')+(rs.length?sec('Today at a glance',()=>glance(rs)):'')+sec('Forecast',forecast)+sec('Drone weather',()=>droneConds(rs))+sec('Air quality',airSection)+sec('Forecast check',()=>verify(rs))+sec('Sunrise and sunset',sunPanel)+sec('Moon',moon)+(canEdit?sec('Owner tools',owner):'')+(rs.length?sec('History',()=>chart(rs))+sec('Station records',()=>records(rs))+sec('Recent readings',()=>log(rs)):'')+sec('About this station',stationInfo)+sec('Station owner',signin)+'</main>'+footer();
  $('msg').hidden=!msg}
 
 let busy=false;
@@ -437,9 +437,15 @@ async function signIn(t){
   if(j.permissions&&j.permissions.push===false)throw 403;
   token=t;try{localStorage.setItem('ff-token',t)}catch(e){}canEdit=true;msg='';busy=false;await load();return}
  catch(e){busy=false;say(e===401?'That token is not valid.':'That token cannot write to this site.')}}
+function lastGood(){try{const g=JSON.parse(localStorage.getItem('ff-lastgood')||'null');return g&&g.data&&Array.isArray(g.data.readings)&&Number.isFinite(g.at)?g:null}catch(e){return null}}
+function staleBanner(){return staleAt?'<p class="stamp" role="status"><strong>Showing a saved copy of the readings from '+esc(new Date(staleAt).toLocaleString('en-US',{timeZone:TZ,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'.</strong> Could not reach the readings source, so newer readings may exist.</p>':''}
 async function load(){
  try{if(token)S=clean(JSON.parse(unb64((await gh()).content)));
-  else{let r;try{r=await tmo(RAW+'?t='+Date.now())}catch(e){r=null}if(!r||!r.ok)r=await tmo('data.json?t='+Date.now());if(!r.ok)throw r.status;S=clean(await r.json())}loadFailed=false;loaded=true;if(/^(Could not|Your saved token)/.test(msg))msg=''}
+  else{let j=null;
+   // Pages first. raw.githubusercontent.com is a live backup route for this release only; never the frozen copy in the site repo.
+   for(const u of [PAGES,RAW]){try{const r=await tmo(u+'?t='+Date.now());if(!r.ok)continue;j=await r.json();break}catch(e){}}
+   if(j){S=clean(j);staleAt=0;try{localStorage.setItem('ff-lastgood',JSON.stringify({at:Date.now(),data:j}))}catch(_){}}
+   else{const g=lastGood();if(!g)throw 0;S=clean(g.data);staleAt=g.at}}if(token)staleAt=0;loadFailed=false;loaded=true;if(/^(Could not|Your saved token)/.test(msg))msg=''}
  catch(e){loadFailed=true;if(token&&e===401){token='';canEdit=false;try{localStorage.removeItem('ff-token')}catch(_){}}
   msg=token?'Could not read from GitHub. Check your connection.':e===401?'Your saved token stopped working, so you were signed out.':'Could not load readings. Refresh to try again.'}
  loaded=true;keep()}
