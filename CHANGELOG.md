@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.9
+
+- Pressure bars use a fixed scale (28.5 to 30.5 inHg) instead of stretching to the last six readings, so small changes are no longer exaggerated. The value still prints above each bar.
+- History chart: the line breaks where two readings are more than 12 hours apart, dots mark real readings, and the axis range is stated under the chart.
+- Station records: gust and rain records say where they come from and the dates they cover, and that they only change when such readings are added.
+- Today at a glance: a separate "Wind now" cell with the National Weather Service station and age. It is never saved or counted in records.
+
 ## 0.9.0-beta.8
 
 - Live wind and gusts from the nearest National Weather Service station, looked up in the visitor's browser every 10 minutes. The card names the station and the age of the observation. If the nearest station has no wind newer than 90 minutes, the next of the four closest is used and the card says so. With none, it says there is no recent observation. A missing gust says "no gust reported", never 0.

@@ -84,7 +84,7 @@ let token='';try{token=localStorage.getItem('ff-token')||''}catch(e){}
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
 let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
-const VERSION='0.9.0-beta.8';
+const VERSION='0.9.0-beta.9';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const has=v=>typeof v==='number'&&isFinite(v);
@@ -328,13 +328,14 @@ function sunPanel(){const clock=t=>new Date(t).toLocaleTimeString('en-US',{timeZ
 
 // Pressure bars like the console, one per recent reading
 function pressureBars(rs){const d=rs.filter(x=>has(x.p)).slice(-6);if(!d.length)return '';
- const lo=Math.min(...d.map(x=>x.p))-.15,hi=Math.max(...d.map(x=>x.p))+.02;
+ const lo=28.5,hi=30.5;// fixed scale, so small changes are not exaggerated
  const at=(t,o)=>new Date(t).toLocaleString('en-US',{timeZone:TZ,...o});
- return '<div class="bars" role="img" aria-label="Recent pressure readings">'+d.map(x=>'<div><span>'+x.p.toFixed(2)+'</span><i style="height:'+Math.round(8+(x.p-lo)/(hi-lo)*64)+'px"></i><small>'+at(x.ts,{month:'numeric',day:'numeric'})+'<br>'+at(x.ts,{hour:'numeric'}).replace(' ','')+'</small></div>').join('')+'</div>'}
+ return '<div class="bars" role="img" aria-label="Recent pressure readings on a fixed scale from 28.5 to 30.5 inches of mercury">'+d.map(x=>'<div><span>'+x.p.toFixed(2)+'</span><i style="height:'+Math.round(8+Math.max(0,Math.min(1,(x.p-lo)/(hi-lo)))*64)+'px"></i><small>'+at(x.ts,{month:'numeric',day:'numeric'})+'<br>'+at(x.ts,{hour:'numeric'}).replace(' ','')+'</small></div>').join('')+'</div>'}
 
 function glance(rs){const d=rs.filter(x=>day(x.ts)===day(Date.now()));
  const top=(k,pick)=>{const v=d.map(x=>x[k]).filter(has);return v.length?pick(...v):null};
  const st=k=>d.some(x=>from(x,k)&&has(x[k]))?'*':'',cells=[['High',f(top('t',Math.max),'t')],['Low',f(top('t',Math.min),'t')],['Peak wind',f(top('w',Math.max),'w')+(top('w',Math.max)!==null?st('w'):'')],['Peak gust',f(top('g',Math.max),'g')+(top('g',Math.max)!==null?st('g'):'')],['Rain',f(top('r',Math.max),'r')+(top('r',Math.max)!==null?st('r'):'')]].filter(c=>c[1]!=='–');
+ if(wnd&&wnd.ok&&Date.now()-wnd.ts<=WIND_MAX)cells.push(['Wind now (NWS '+esc(wnd.id)+', '+ago(wnd.ts)+')',Math.round(wnd.w)+' mph']);
  return '<section><h2>Today at a glance</h2><div class="panel">'+(d.length?'<dl class="glance">'+cells.map(c=>'<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd></div>').join('')+'</dl><p class="muted">From '+d.length+(d.length===1?' reading':' readings')+' today.'+(cells.some(c=>c[1].endsWith('*'))?' * Not measured by this station.':'')+'</p>':'<p class="muted">No readings yet today.</p>')+'</div></section>'}
 
 // Weather-only index: how favourable the next hours are for flying a small consumer drone, as a percentage. It does not count or detect drones.
@@ -411,6 +412,8 @@ function moon(){const now=Date.now(),e=elong(now),lit=(1-Math.cos(e*Math.PI/180)
  return '<section><h2>Moon</h2><div class="panel"><div class="moon">'+moonIcon(e)+'<div><p class="phase">'+name+'</p><p class="muted">'+Math.round(lit*100)+'% lit tonight</p></div></div>'+
  '<div class="scroll"><table>'+next.map(n=>'<tr><td>'+n[0]+'</td><td>'+date(n[1])+'</td></tr>').join('')+'</table></div></div></section>'}
 
+// break the line where two readings are more than 12 hours apart, so a gap is never drawn as a trend
+const GAP=12*36e5,segs=d=>d.reduce((o,x,i)=>{if(i&&x.ts-d[i-1].ts<=GAP)o[o.length-1].push(x);else o.push([x]);return o},[]);
 function chart(rs){
  const min=days?Date.now()-days*864e5:0,d=rs.filter(x=>x.ts>=min&&has(x[metric]));
  const btn=(k,v,l,on)=>'<button type="button" data-'+k+'="'+v+'" aria-pressed="'+on+'">'+l+'</button>';
@@ -420,15 +423,16 @@ function chart(rs){
   const a=d[0].ts,b=d[d.length-1].ts,X=t=>b===a?194:40+(t-a)/(b-a)*308,Y=v=>190-(v-lo)/(hi-lo)*180;
   body='<svg viewBox="0 0 360 220" role="img" aria-label="'+M[metric][0]+' over time">'+
   [0,.5,1].map(q=>{const v=lo+(hi-lo)*q;return '<line x1="40" x2="348" y1="'+Y(v)+'" y2="'+Y(v)+'" style="stroke:var(--line)"/><text x="34" y="'+(Y(v)+4)+'" text-anchor="end">'+v.toFixed(M[metric][2]||(hi-lo<4?1:0))+'</text>'}).join('')+
-  '<polyline fill="none" style="stroke:var(--accent);stroke-width:2" points="'+d.map(x=>X(x.ts)+','+Y(x[metric])).join(' ')+'"/>'+
+  segs(d).map(g=>g.length>1?'<polyline fill="none" style="stroke:var(--accent);stroke-width:2" points="'+g.map(x=>X(x.ts)+','+Y(x[metric])).join(' ')+'"/>':'').join('')+
   d.map(x=>'<circle cx="'+X(x.ts)+'" cy="'+Y(x[metric])+'" r="3.5" style="fill:var(--accent)"><title>'+when(x.ts)+': '+f(x[metric],metric)+'</title></circle>').join('')+
-  (b===a?'<text x="194" y="212" text-anchor="middle">'+when(a)+'</text>':'<text x="40" y="212">'+when(a)+'</text><text x="348" y="212" text-anchor="end">'+when(b)+'</text>')+'</svg><p class="muted">'+M[metric][0]+' ('+M[metric][1]+')</p>'}
+  (b===a?'<text x="194" y="212" text-anchor="middle">'+when(a)+'</text>':'<text x="40" y="212">'+when(a)+'</text><text x="348" y="212" text-anchor="end">'+when(b)+'</text>')+'</svg><p class="muted">'+M[metric][0]+' ('+M[metric][1]+'). Axis from '+f(lo,metric)+' to '+f(hi,metric)+'.'+(segs(d).length>1?' The line breaks where readings are more than 12 hours apart.':'')+'</p>'}
  return '<section><h2>History</h2><div class="row">'+Object.keys(M).map(k=>btn('m',k,M[k][0],k===metric)).join('')+'</div><div class="row">'+[[7,'7 days'],[30,'30 days'],[0,'All']].map(o=>btn('d',o[0],o[1],o[0]===days)).join('')+'</div><div class="panel">'+body+'</div></section>'}
 
 function records(rs){
  const best=(k,s)=>rs.filter(x=>has(x[k])).sort((a,b)=>s*(b[k]-a[k]))[0];
  const list=[['Highest temperature','t',1],['Lowest temperature','t',-1],['Strongest gust','g',1],['Most rain in a day','r',1]].map(([l,k,s])=>{const x=best(k,s);return x?'<tr><td>'+l+'</td><td>'+f(x[k],k)+(from(x,k)?'*':'')+'</td><td>'+when(x.ts)+'</td></tr>':''}).join('');
- return '<section><h2>Station records</h2><div class="scroll"><table>'+list+'</table></div>'+(srcList(rs,['w','g','r']).length?'<p class="muted">* Not measured by this station: from '+esc(srcList(rs,['w','g','r']).join(', '))+'.</p>':'')+'</section>'}
+ return '<section><h2>Station records</h2><div class="scroll"><table>'+list+'</table></div>'+['g','r'].map(k=>{const xs=rs.filter(x=>from(x,k)&&has(x[k]));if(!xs.length)return '';const a=xs[0].ts,b=xs[xs.length-1].ts,dd=t=>new Date(t).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric'});
+  return '<p class="muted">* '+(k==='g'?'Gust':'Rain')+' records come from '+esc(srcList(xs,[k]).join(', '))+', '+(dd(a)===dd(b)?dd(a):dd(a)+' to '+dd(b))+'. This station does not measure them, so these records only change when such readings are added.</p>'}).join('')+'</section>'}
 
 function log(rs){
  return '<section><h2>Recent readings</h2><div class="scroll"><table><tr><th>Time</th>'+Object.values(M).map(m=>'<th>'+m[0]+'</th>').join('')+(canEdit?'<th></th>':'')+'</tr>'+
