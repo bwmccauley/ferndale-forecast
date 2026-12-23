@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0
+
+First stable release. All decisions in the plan are built and checked: readings in their own repository, schema 2, live NWS wind, records and charts that name their sources, owner sign-in and edit control, weekly backup (restore rehearsed), daily staleness and live-site checks, hardened page with self-hosted fonts.
+- The footer's "Beta" notice is replaced by a plain statement that the readings are hand-entered from a home weather console and are not an official source.
+- Pressure settled: the console shows station pressure, 650 ft elevation confirmed against KDET (see `wayfinder/tickets/11-pressure-mode-and-elevation.md`). No change to the numbers.
+
 ## 0.9.0-beta.14
 
 - Barlow and Barlow Condensed are now hosted on the site (`fonts/`, Latin subset, same five weights as before, about 140 KB in all) with their SIL Open Font License. The page no longer contacts Google Fonts, and the content-security policy no longer allows it.

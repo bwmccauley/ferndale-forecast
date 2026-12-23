@@ -4,7 +4,7 @@ A small weather site for a backyard weather station in Ferndale, Michigan. It sh
 
 Live site: https://ferndaleforecast.com/ (the older address https://bwmccauley.github.io/ferndale-forecast/ redirects to it)
 
-**Status: beta (v0.8.1).** Not an official weather source. For safety decisions use [weather.gov](https://www.weather.gov/) and local emergency alerts.
+**Status: v1.0.0.** Not an official weather source. For safety decisions use [weather.gov](https://www.weather.gov/) and local emergency alerts.
 
 ## Where the numbers come from
 
