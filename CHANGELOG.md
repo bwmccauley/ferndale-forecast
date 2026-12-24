@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Seasonal look for Dec 24 and 25, 2026 only (Eastern time): deep teal night, warm amber accents, soft string lights along the top, slow snow, and the line "Everything is closed. The lights are still on." Switches itself off at midnight on Dec 26. The console, hazards and all numbers are unchanged. `?xmas=off` turns it off, `?xmas=on` previews it.
+
 ## 1.0.0
 
 First stable release. All decisions in the plan are built and checked: readings in their own repository, schema 2, live NWS wind, records and charts that name their sources, owner sign-in and edit control, weekly backup (restore rehearsed), daily staleness and live-site checks, hardened page with self-hosted fonts.
