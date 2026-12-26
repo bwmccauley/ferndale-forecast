@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- New ambient music (the "Play ambient music" button): still generated in the browser, no audio files. E minor centre, 80 beats a minute, a dark slow pad, a faint low heartbeat and a few soft notes in a lot of silence. Tuned toward the mid range so it carries on phone speakers.
+
 ## 1.0.1
 
 - Seasonal look for Dec 24 and 25, 2026 only (Eastern time): deep teal night, warm amber accents, soft string lights along the top, slow snow, and the line "Everything is closed. The lights are still on." Switches itself off at midnight on Dec 26. The console, hazards and all numbers are unchanged. `?xmas=off` turns it off, `?xmas=on` previews it.

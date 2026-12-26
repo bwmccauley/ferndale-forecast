@@ -6,7 +6,7 @@ const forget=()=>{for(const st of [sessionStorage,localStorage])try{st.removeIte
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
 let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
-const VERSION='1.0.1';
+const VERSION='1.0.2';
 // Seasonal look: only on Dec 24 and 25, 2026 (Eastern time). Add ?xmas=on to preview, ?xmas=off to turn it off.
 const XMAS=(()=>{try{const q=new URLSearchParams(location.search).get('xmas');if(q==='on')return true;if(q==='off')return false;return ['2026-12-24','2026-12-25'].includes(new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date()))}catch(e){return false}})();
 if(XMAS)document.documentElement.classList.add('xmas');
@@ -309,27 +309,42 @@ function outdoorArt(x){const t=x.t,sn=sun(x.ts),night=x.ts<sn.rise||x.ts>sn.set;
  const words=[freeze?'Freezing':t<50?'Chilly':t<80?'Mild':'Hot',windy?'Windy':'',wet?'Rain fell':'',fog?'Damp air':''].filter(Boolean).join(' · ');
  return '<div class="art"><svg viewBox="0 0 200 164" role="img" aria-label="'+words+', '+(night?'night':'day')+'">'+a+'</svg><p>'+words+'</p></div>'}
 
-// Liminal ambient music, generated in the browser (no audio files)
+// Liminal ambient music, generated in the browser (no audio files).
+// E minor centre, 80 beats a minute, dark and quiet: a low drone, a slow pad, a faint heartbeat and a few soft notes in a lot of silence.
 let music=null;
-function startMusic(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
- const ac=new C(),out=ac.createGain(),verb=ac.createConvolver(),wet=ac.createGain(),soft=ac.createBiquadFilter();
- out.gain.setValueAtTime(0,ac.currentTime);out.gain.linearRampToValueAtTime(.8,ac.currentTime+3);out.connect(ac.destination);
+function buildMusic(ac,out,start){
+ const verb=ac.createConvolver(),wet=ac.createGain(),soft=ac.createBiquadFilter(),bell=ac.createBiquadFilter();
  const noise=(sec,shape)=>{const b=ac.createBuffer(2,ac.sampleRate*sec,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*shape(i/d.length)}return b};
- verb.buffer=noise(6,q=>Math.pow(1-q,3));wet.gain.value=.5;verb.connect(wet);wet.connect(out);
- soft.type='lowpass';soft.frequency.value=900;soft.connect(out);soft.connect(verb);
+ verb.buffer=noise(7,q=>Math.pow(1-q,3));wet.gain.value=.6;verb.connect(wet);wet.connect(out);
+ soft.type='lowpass';soft.frequency.value=950;soft.connect(out);soft.connect(verb);
+ bell.type='lowpass';bell.frequency.value=1700;bell.connect(out);bell.connect(verb);
  // faint tape hiss
- const hiss=ac.createBufferSource(),hf=ac.createBiquadFilter(),hg=ac.createGain();hiss.buffer=noise(4,()=>1);hiss.loop=true;hf.type='bandpass';hf.frequency.value=2500;hf.Q.value=.4;hg.gain.value=.006;hiss.connect(hf);hf.connect(hg);hg.connect(out);hiss.start();
+ const hiss=ac.createBufferSource(),hf=ac.createBiquadFilter(),hg=ac.createGain();hiss.buffer=noise(4,()=>1);hiss.loop=true;hf.type='bandpass';hf.frequency.value=2500;hf.Q.value=.4;hg.gain.value=.005;hiss.connect(hf);hf.connect(hg);hg.connect(out);hiss.start(start);
  // slow pitch wobble, like a worn cassette
- const lfo=ac.createOscillator(),depth=ac.createGain();lfo.frequency.value=.23;depth.gain.value=7;lfo.connect(depth);lfo.start();
+ const lfo=ac.createOscillator(),depth=ac.createGain();lfo.frequency.value=.23;depth.gain.value=7;lfo.connect(depth);lfo.start(start);
  const tone=(freq,at,len,rise,vol,type,dest)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;o.detune.value=Math.random()*8-4;depth.connect(o.detune);
   g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+rise);g.gain.linearRampToValueAtTime(0,at+len);o.connect(g);g.connect(dest);o.start(at);o.stop(at+len)};
- const hz=n=>440*Math.pow(2,(n-69)/12),CHORDS=[[41,57,60,64],[38,53,60,64],[46,57,62,65],[45,55,60,64]];
- let i=0,next=ac.currentTime+.1;
- const play=()=>{while(next<ac.currentTime+4){const c=CHORDS[i++%CHORDS.length];
-   c.forEach((n,k)=>{tone(hz(n),next,16,6,k?.05:.08,'sine',soft);tone(hz(n)*1.004,next,16,7,.02,'triangle',soft)});
-   for(let k=0;k<2;k++)if(Math.random()<.7)tone(hz(c[1+Math.floor(Math.random()*3)]+12),next+2+Math.random()*8,4,.05,.035,'sine',verb);
-   next+=11}};
- ac.resume();play();music={ac,out,timer:setInterval(play,1000)};return true}
+ // a soft struck note: quick attack, long fade
+ const ping=(freq,at,vol)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq;o.detune.value=Math.random()*6-3;depth.connect(o.detune);
+  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.012);g.gain.exponentialRampToValueAtTime(.0001,at+3.2);o.connect(g);g.connect(bell);o.start(at);o.stop(at+3.3)};
+ // a very low, muffled heartbeat
+ const thump=(at,vol)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(64,at);o.frequency.exponentialRampToValueAtTime(38,at+.14);
+  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+.55);o.connect(g);g.connect(soft);o.start(at);o.stop(at+.6)};
+ const hz=n=>440*Math.pow(2,(n-69)/12),BEAT=60/80;
+ // Em9, Cmaj7 add9, Am9 (no 3rd... with C), B7sus4, then home again
+ const CHORDS=[[40,55,59,62,66],[36,55,59,62,64],[33,52,55,60,64],[35,52,54,57,64]];
+ let i=0,next=start;
+ return until=>{while(next<until){const c=CHORDS[i++%CHORDS.length],t=next;
+   c.forEach((n,k)=>{tone(hz(n+(k?0:24)),t,16,6,k?.07:.045,'sine',soft);tone(hz(n+(k?0:24))*1.004,t,16,7,k?.03:.015,'triangle',soft)});
+   tone(41.2,t,15,4,.02,'sine',soft); // E1 drone under every chord
+   for(let b=0;b<16;b++){const at=t+b*BEAT,down=b%4===0;
+     if(down||(b%4===2&&Math.random()<.5))thump(at,down?.035:.02);
+     if(Math.random()<(down?.55:.16)){const n=c[1+Math.floor(Math.random()*(c.length-1))]+(Math.random()<.2?24:12);ping(hz(n),at+(Math.random()<.3?BEAT*.5:0),.07+Math.random()*.03)}}
+   next+=12}}}
+function startMusic(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
+ const ac=new C(),out=ac.createGain();out.gain.setValueAtTime(0,ac.currentTime);out.gain.linearRampToValueAtTime(.8,ac.currentTime+3);out.connect(ac.destination);
+ const play=buildMusic(ac,out,ac.currentTime+.1),go=()=>play(ac.currentTime+4);
+ ac.resume();go();music={ac,out,timer:setInterval(go,1000)};return true}
 function stopMusic(){const m=music;music=null;clearInterval(m.timer);const t=m.ac.currentTime;m.out.gain.cancelScheduledValues(t);m.out.gain.setValueAtTime(m.out.gain.value,t);m.out.gain.linearRampToValueAtTime(0,t+1);setTimeout(()=>m.ac.close(),1200)}
 
 function moon(){const now=Date.now(),e=elong(now),lit=(1-Math.cos(e*Math.PI/180))/2;
