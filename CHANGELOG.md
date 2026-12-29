@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- The town now reads "Ferndale, Michigan" under the title and in "Forecast for Ferndale, Michigan" (setting in the data file), so it is not confused with Ferndale, California.
+- Page title, social preview and the no-JavaScript text name Michigan; added a small block of site data for search engines (town, ZIP 48220 and the area's rough coordinates, no street address).
+
 ## 1.0.3
 
 - Search engine basics, nothing visible: canonical address, social preview tags, `robots.txt` and `sitemap.xml`, so Google can find the site and knows which address is the real one.
