@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- Search engine basics, nothing visible: canonical address, social preview tags, `robots.txt` and `sitemap.xml`, so Google can find the site and knows which address is the real one.
+
 ## 1.0.2
 
 - New ambient music (the "Play ambient music" button): still generated in the browser, no audio files. E minor centre, 80 beats a minute, a dark slow pad, a faint low heartbeat and a few soft notes in a lot of silence. Tuned toward the mid range so it carries on phone speakers.

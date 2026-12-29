@@ -6,7 +6,7 @@ const forget=()=>{for(const st of [sessionStorage,localStorage])try{st.removeIte
 const TZ='America/New_York',STALE=6*36e5;
 const M={t:['Temperature','°F',0],h:['Humidity','%',0],p:['Pressure','inHg',2],w:['Wind','mph',0],g:['Gust','mph',0],r:['Rain today','in',2]};
 let canEdit=!!token,metric='t',days=7,msg='',loaded=false,loadFailed=false,skipped=0,staleAt=0;
-const VERSION='1.0.2';
+const VERSION='1.0.3';
 // Seasonal look: only on Dec 24 and 25, 2026 (Eastern time). Add ?xmas=on to preview, ?xmas=off to turn it off.
 const XMAS=(()=>{try{const q=new URLSearchParams(location.search).get('xmas');if(q==='on')return true;if(q==='off')return false;return ['2026-12-24','2026-12-25'].includes(new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date()))}catch(e){return false}})();
 if(XMAS)document.documentElement.classList.add('xmas');
